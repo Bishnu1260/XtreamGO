@@ -1,0 +1,29 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Deny all public / unauthenticated access by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Admin-uploaded permanent cloud videos and posters streamed to all authenticated XtreamGO users
+    match /xtream_media/{subfolder}/{userId}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && subfolder in ['videos', 'posters']
+        && request.auth.token.email in ['admin.xtreamgo@secure.com', 'kingkanxa001@gmail.com']
+        && (
+          (subfolder == 'videos'
+            && request.resource.size <= 5 * 1024 * 1024 * 1024
+            && (request.resource.contentType.matches('video/.*')
+                || request.resource.contentType == 'application/vnd.apple.mpegurl'
+                || request.resource.contentType == 'application/x-mpegURL'
+                || request.resource.contentType == 'application/octet-stream'))
+          || (subfolder == 'posters'
+            && request.resource.size <= 10 * 1024 * 1024
+            && request.resource.contentType.matches('image/.*'))
+        );
+    }
+  }
+}

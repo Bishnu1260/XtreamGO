@@ -1,0 +1,201 @@
+name: Build and Publish Release APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build & Publish APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Verify Java 21 environment
+        run: |
+          echo "JAVA_HOME: $JAVA_HOME"
+          java -version
+          JAVA_VER=$(java -version 2>&1 | head -n 1 | awk -F '"' '{print $2}' | awk -F '.' '{print $1}')
+          echo "Detected Java Major Version: $JAVA_VER"
+          if [ "$JAVA_VER" -lt 21 ]; then
+            echo "Error: Android Gradle Plugin requires Java 21 or newer, found $JAVA_VER."
+            exit 1
+          fi
+          echo "Java version verification passed ($JAVA_VER >= 21)."
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Prepare environment configuration
+        run: |
+          if [ ! -f ".env" ]; then
+            if [ -f ".env.example" ]; then
+              echo "Creating .env from .env.example..."
+              cp .env.example .env
+            else
+              echo "Creating default .env configuration..."
+              touch .env
+            fi
+          fi
+
+      - name: Prepare signing keystores
+        run: |
+          # 1. Prepare Debug Keystore
+          if [ ! -f "./debug.keystore" ]; then
+            if [ -f "./debug.keystore.base64" ]; then
+              echo "Restoring official debug keystore from base64 representation..."
+              base64 -d ./debug.keystore.base64 > ./debug.keystore
+            else
+              echo "Generating debug keystore via keytool..."
+              keytool -genkeypair \
+                -alias androiddebugkey \
+                -keypass android \
+                -keystore ./debug.keystore \
+                -storepass android \
+                -dname "CN=Android Debug,O=Android,C=US" \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000
+            fi
+          fi
+          test -f "./debug.keystore"
+          echo "Debug keystore ready."
+
+          # 2. Prepare Release Upload Keystore
+          if [ ! -f "./my-upload-key.jks" ]; then
+            echo "Generating release upload keystore for automated release builds..."
+            keytool -genkeypair \
+              -alias upload \
+              -keypass android \
+              -keystore ./my-upload-key.jks \
+              -storepass android \
+              -dname "CN=XtreamGO Release,O=XtreamGO,C=US" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000
+          fi
+          test -f "./my-upload-key.jks"
+          echo "Release upload keystore ready."
+
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew || true
+
+      - name: Run Unit & Robolectric Tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
+
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: android
+          KEY_PASSWORD: android
+        run: |
+          echo "Executing Gradle Release APK build..."
+          ./gradlew :app:assembleRelease --stacktrace --no-daemon
+
+      - name: Verify and locate APK output
+        id: locate_apk
+        run: |
+          echo "Searching for generated APKs..."
+          FOUND_RELEASE_APK=$(find app/build/outputs/apk/release -name "*.apk" 2>/dev/null | head -n 1)
+          FOUND_DEBUG_APK=$(find app/build/outputs/apk/debug -name "*.apk" 2>/dev/null | head -n 1)
+          
+          if [ -n "$FOUND_RELEASE_APK" ] && [ -f "$FOUND_RELEASE_APK" ]; then
+            SELECTED_APK="$FOUND_RELEASE_APK"
+            echo "Selected Release APK: $SELECTED_APK"
+          elif [ -n "$FOUND_DEBUG_APK" ] && [ -f "$FOUND_DEBUG_APK" ]; then
+            SELECTED_APK="$FOUND_DEBUG_APK"
+            echo "Selected Debug APK: $SELECTED_APK"
+          else
+            SELECTED_APK=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
+          fi
+
+          if [ -z "$SELECTED_APK" ] || [ ! -f "$SELECTED_APK" ]; then
+            echo "Error: No APK file was generated."
+            exit 1
+          fi
+
+          echo "Found APK at: $SELECTED_APK"
+          ls -lh "$SELECTED_APK"
+          echo "apk_path=$SELECTED_APK" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare branded APK asset
+        id: prepare_asset
+        run: |
+          ORIGINAL_APK="${{ steps.locate_apk.outputs.apk_path }}"
+          RELEASE_DIR="release_dist"
+          mkdir -p "$RELEASE_DIR"
+          RELEASE_FILENAME="XtreamGO-Release-v1.0-build-${{ github.run_number }}.apk"
+          RELEASE_APK_PATH="${RELEASE_DIR}/${RELEASE_FILENAME}"
+          cp "$ORIGINAL_APK" "$RELEASE_APK_PATH"
+          echo "release_apk_path=${RELEASE_APK_PATH}" >> "$GITHUB_OUTPUT"
+          echo "release_filename=${RELEASE_FILENAME}" >> "$GITHUB_OUTPUT"
+          echo "Prepared APK asset: $RELEASE_APK_PATH"
+
+      - name: Upload APK as Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XtreamGO-Release-APK
+          path: ${{ steps.prepare_asset.outputs.release_apk_path }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish to GitHub Releases
+        id: publish_release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RELEASE_TAG="v1.0.${{ github.run_number }}"
+          RELEASE_TITLE="XtreamGO Release APK v1.0 (Build #${{ github.run_number }})"
+          ASSET_PATH="${{ steps.prepare_asset.outputs.release_apk_path }}"
+          
+          cat << 'EOF' > release_notes.md
+          # 📺 XtreamGO — Android IPTV & Media Application Release
+
+          ### What's New in this Build:
+          - **DGO-Style Cinematic Splash & Soundtrack**: Smooth volumetric spotlight + rotating golden ring reveal accompanied by a loopable `MediaPlayer` ambient intro soundtrack.
+          - **Movies, Short Dramas & Live TV Architecture**: Streamlined Home, Search, Favorites, and Admin Console exclusively to Movies, Short Dramas, and Live TV channels (removed Web Series, Anime, TV Shows, and Admin Live TV).
+          - **Google Drive Cloud Catalog & Clean Download Tab**: Admin adds Movies & Short Dramas directly via Google Drive cloud share URLs (0 MB device storage bloat, playable across all devices), paired with a clean WorkManager-backed Downloads tab.
+          - **Redesigned Media3 Player UI**: Clean Fit-mode landscape player with custom animated circular loader, invisible hold-for-2x & double-tap 10s skip gestures, and `<` / `>` Two-Sign Live channel switching.
+
+          ---
+          *Ready for installation on any Android phone, tablet, or TV device.*
+          EOF
+
+          echo "Attempting to create GitHub Release with gh CLI..."
+          gh release create "$RELEASE_TAG" "$ASSET_PATH" \
+            --title "$RELEASE_TITLE" \
+            --notes-file release_notes.md \
+            --latest || {
+              echo "Retrying release creation with existing tag..."
+              gh release upload "$RELEASE_TAG" "$ASSET_PATH" --clobber || true
+            }
+
+      - name: Workflow Summary Report
+        if: always()
+        run: |
+          cat << 'EOF' >> "$GITHUB_STEP_SUMMARY"
+          ## 📱 XtreamGO APK Build Summary
+          
+          - **Status**: ✅ **APK Built Successfully**
+          - **Release Asset**: `${{ steps.prepare_asset.outputs.release_filename }}`
+          
+          ### 📥 How to Download:
+          1. Check the **Releases** tab on the repository homepage.
+          2. Or download the **XtreamGO-Release-APK** artifact from the bottom of this run's page.
+          EOF

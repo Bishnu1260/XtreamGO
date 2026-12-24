@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XtreamGO — Stream Movies, Short Dramas &amp; Live TV</title>
+  <meta name="description" content="Watch Movies, Short Dramas, and Live TV online or offline inside XtreamGO Web." />
+  <meta name="theme-color" content="#09090b" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
+</head>
+<body>
+  <!-- Parental Control Reopen Lock Screen -->
+  <div id="parentalLockScreen" class="lock-screen hidden" role="dialog" aria-modal="true" aria-labelledby="lockHeading">
+    <div class="lock-card">
+      <div class="brand-badge" style="margin: 0 auto 14px; width: 48px; height: 48px; font-size: 20px;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+      <h2 id="lockHeading" style="font-size: 22px; margin-bottom: 6px;">Parental Control Enabled</h2>
+      <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 18px;">
+        Enter your Parental Control password to unlock XtreamGO.
+      </p>
+      <div id="parentalLockError" class="status-banner status-err hidden"></div>
+      <form id="parentalUnlockForm" style="display: flex; flex-direction: column; gap: 12px;">
+        <input id="parentalUnlockInput" class="input" type="password" autocomplete="current-password" placeholder="Enter password" required />
+        <button type="submit" class="btn btn-primary">Unlock XtreamGO</button>
+      </form>
+      <button id="parentalSignOutBtn" type="button" class="btn btn-outline btn-sm" style="margin-top: 12px; width: 100%;">Sign Out</button>
+    </div>
+  </div>
+
+  <!-- Top Sticky Navbar (Viewer-Only — Zero Admin Access) -->
+  <header class="navbar">
+    <div class="nav-inner">
+      <div class="brand-group" id="brandHomeBtn" role="button" tabindex="0" aria-label="XtreamGO Home">
+        <div class="brand-badge">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.14v14l11-7-11-7z"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Xtream<span>GO</span></div>
+          <div class="brand-sub">Web Cinema</div>
+        </div>
+      </div>
+
+      <nav class="nav-links desktop-nav" id="navTabs" aria-label="Main navigation">
+        <button class="nav-pill active" data-tab="ALL" type="button">Home</button>
+        <button class="nav-pill" data-tab="MOVIE" type="button">Movies</button>
+        <button class="nav-pill" data-tab="ANIME" type="button">Anime</button>
+        <button class="nav-pill" data-tab="SHORT_DRAMA" type="button">Short Dramas</button>
+        <button class="nav-pill" data-tab="LIVE_TV" type="button">Live TV</button>
+        <button class="nav-pill" data-tab="FAVORITES" type="button">My List</button>
+        <button class="nav-pill" data-tab="PROFILE" type="button">Profile</button>
+      </nav>
+
+      <div class="nav-actions">
+        <span class="chip" id="networkStatusChip" title="Connection status">
+          <span class="net-dot" id="networkDot"></span>
+          <span id="networkLabel">Online</span>
+        </span>
+        <button id="headerDownloadBtn" class="btn btn-outline btn-sm" type="button" title="Downloads" aria-label="Downloads">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button id="openApkModalBtn" class="btn btn-outline btn-sm" type="button">Get APK</button>
+        <button id="authActionBtn" class="btn btn-primary btn-sm" type="button">Sign In</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="announcementBar" class="announcement-bar hidden">
+      <div>
+        <strong id="announcementTitle"></strong>
+        <span id="announcementMessage"></span>
+      </div>
+      <span class="chip chip-gold">Announcement</span>
+    </div>
+
+    <div id="toolbarWrap" class="toolbar">
+      <div class="search-box">
+        <input id="searchInput" class="input" type="search" placeholder="Search movies, short dramas, cast, genres, or live TV..." aria-label="Search catalog" />
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <button id="openResolverBtn" class="btn btn-outline btn-sm" type="button">Stream by ID / URL</button>
+        <div id="categoryFilterRow" class="nav-links"></div>
+      </div>
+    </div>
+
+    <div id="cloudErrorBanner" class="status-banner status-err hidden" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+      <span id="cloudErrorText">Unable to sync catalog from cloud database.</span>
+      <button id="retryCloudSyncBtn" class="btn btn-primary btn-sm" type="button">Retry Sync</button>
+    </div>
+
+    <section id="liveTvHeader" class="live-header-minimal hidden" aria-label="Live TV Channels">
+      <div class="live-header-top">
+        <div class="live-title-group">
+          <h1 class="live-main-title">Live TV Channels</h1>
+          <span class="live-badge-glow"><span class="live-dot-inline" aria-hidden="true"></span>LIVE</span>
+        </div>
+        <input id="liveSearchInput" class="live-search-input" type="search" placeholder="Search channels..." aria-label="Search channels" />
+      </div>
+      <div id="liveFilterRow" class="live-filter-row"></div>
+    </section>
+
+    <section id="heroContainer" class="hidden"></section>
+    <section id="contentSections"></section>
+  </main>
+
+  <footer class="site-footer">
+    <span>&copy; 2026 XtreamGO &bull; Movies, Short Dramas &amp; Live TV</span>
+    <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap;">
+      <button id="footerApkBtn" type="button" class="ctrl-btn">Download Android APK (v1.0.0)</button>
+      <button id="footerPrivacyBtn" type="button" class="ctrl-btn">Privacy Policy</button>
+    </div>
+  </footer>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" id="mobileNav" aria-label="Mobile navigation">
+    <button class="mobile-nav-btn active" data-tab="ALL" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+      <span>Home</span>
+    </button>
+    <button class="mobile-nav-btn" data-tab="ANIME" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+      <span>Anime</span>
+    </button>
+    <button class="mobile-nav-btn" data-tab="LIVE_TV" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="15" rx="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+      <span>Live</span>
+    </button>
+    <button class="mobile-nav-btn" data-tab="FAVORITES" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+      <span>My List</span>
+    </button>
+    <button class="mobile-nav-btn" data-tab="PROFILE" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+      <span>Profile</span>
+    </button>
+  </nav>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width: 440px;">
+      <div class="modal-header">
+        <h3 id="authModalTitle">Sign In to XtreamGO</h3>
+        <button id="closeAuthModal" class="btn btn-outline btn-sm" type="button">Close</button>
+      </div>
+      <div id="authStatus" class="status-banner status-err hidden"></div>
+      <form id="emailAuthForm" style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="field">
+          <label for="authEmail">Email Address</label>
+          <input id="authEmail" class="input" type="email" required placeholder="you@example.com" />
+        </div>
+        <div class="field">
+          <label for="authPassword">Password</label>
+          <input id="authPassword" class="input" type="password" required minlength="6" placeholder="At least 6 characters" />
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button type="submit" id="emailSubmitBtn" class="btn btn-primary" style="flex: 1;">Sign In</button>
+          <button type="button" id="toggleAuthModeBtn" class="btn btn-outline">Create Account</button>
+        </div>
+      </form>
+      <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
+        <button id="modalGoogleBtn" class="btn btn-outline" type="button" style="width: 100%;">Continue with Google</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="detailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="detailTitle"></h2>
+        <button id="closeDetailModal" class="btn btn-outline btn-sm" type="button">Close</button>
+      </div>
+      <div class="detail-layout">
+        <div class="poster-frame" style="border-radius: 14px;">
+          <img id="detailPoster" alt="Poster" />
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div id="detailBadges" class="hero-badges"></div>
+          <p id="detailMeta" class="hero-meta"></p>
+          <p id="detailSynopsis" style="color: var(--text-secondary); font-size: 14px;"></p>
+          <p id="detailCredits" style="color: var(--text-muted); font-size: 13px;"></p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <button id="detailWatchBtn" class="btn btn-primary" type="button">Watch Now</button>
+            <button id="detailFavBtn" class="btn btn-outline" type="button">Save to My List</button>
+            <button id="detailDownloadBtn" class="btn btn-gold hidden" type="button">Download Offline</button>
+            <span id="detailStreamingOnlyBadge" class="chip chip-streaming-only hidden">Streaming only</span>
+          </div>
+          <div id="detailMovieProgressWrap" class="hidden">
+            <div class="progress-track"><div id="detailMovieProgressFill" class="progress-fill" style="width: 0%;"></div></div>
+            <p id="detailMovieProgressText" style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;"></p>
+          </div>
+          <div id="detailEpisodesWrap" class="hidden" style="margin-top: 6px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+              <h4 style="color: var(--gold-light);">Parts &amp; Episodes</h4>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button id="selectAllPartsBtn" class="btn btn-outline btn-sm" type="button">Select All</button>
+                <button id="downloadSelectedPartsBtn" class="btn btn-gold btn-sm" type="button">Download Selected</button>
+                <button id="downloadAllPartsBtn" class="btn btn-primary btn-sm" type="button">Download All Parts</button>
+              </div>
+            </div>
+            <div id="detailEpisodesList" style="display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Video Player Modal -->
+  <div id="playerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal player-modal">
+      <div class="modal-header">
+        <div style="min-width: 0;">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <h3 id="playerTitle" style="font-size: 18px; word-break: break-word;">Now Playing</h3>
+            <span id="playerSourceBadge" class="chip chip-green hidden">Playing Offline</span>
+          </div>
+          <p id="playerSubtitle" style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;"></p>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center; flex-shrink: 0;">
+          <button id="goLiveBtn" class="btn btn-primary btn-sm hidden" type="button">Sync to Live</button>
+          <button id="closePlayerModal" class="btn btn-outline btn-sm" type="button">Close</button>
+        </div>
+      </div>
+
+      <div class="video-stage" id="videoStage">
+        <video id="hlsVideo" playsinline preload="auto"></video>
+        <iframe id="embedFrame" class="hidden" width="100%" height="560" frameborder="0" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <div id="iframeLoadingOverlay" class="iframe-loading-overlay hidden">
+          <div class="spinner-ring"></div>
+          <span>Loading...</span>
+        </div>
+        <div id="iframeTimeoutBar" class="iframe-timeout-bar hidden">
+          <span>Slow stream</span>
+          <div style="display: flex; gap: 6px;">
+            <button id="iframeRetryBtn" class="ctrl-btn" type="button">Reload</button>
+            <button id="iframeSwitchBtn" class="ctrl-btn active hidden" type="button">Switch</button>
+          </div>
+        </div>
+        <button id="orientationToggleBtn" class="orientation-toggle-btn hidden" type="button" title="Switch Portrait / Landscape">Landscape</button>
+      </div>
+
+      <div id="liveQuickSwitcher" class="live-quick-switcher hidden" aria-label="Switch live channel"></div>
+      <div id="playerFallbackRow" class="hidden" style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;"></div>
+
+      <div id="playerControlsBar" class="player-controls-bar">
+        <div id="seekRow" class="seek-row">
+          <span id="playerCurrentTime" class="seek-time">0:00</span>
+          <input id="playerSeekbar" class="seek-slider" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek video position" />
+          <span id="playerDuration" class="seek-time">0:00</span>
+        </div>
+        <div class="control-buttons-row">
+          <div class="control-group">
+            <button id="playerSkipBackBtn" class="ctrl-btn" type="button" aria-label="Skip back 10 seconds">-10s</button>
+            <button id="playerPlayPauseBtn" class="ctrl-btn active" type="button">Play</button>
+            <button id="playerSkipFwdBtn" class="ctrl-btn" type="button" aria-label="Skip forward 10 seconds">+10s</button>
+            <button id="playerNextEpBtn" class="ctrl-btn hidden" type="button">Next</button>
+          </div>
+          <div class="control-group">
+            <select id="playerSpeedSelect" class="ctrl-btn" style="width: auto; padding-right: 8px;" aria-label="Playback speed">
+              <option value="0.5">0.5x</option>
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="1.75">1.75x</option>
+              <option value="2">2x</option>
+            </select>
+            <button id="playerPipBtn" class="ctrl-btn hidden" type="button" title="Picture-in-Picture">PiP</button>
+            <button id="playerMuteBtn" class="ctrl-btn" type="button">Mute</button>
+            <button id="playerFullscreenBtn" class="ctrl-btn" type="button">Full</button>
+          </div>
+        </div>
+      </div>
+
+      <p id="playerStatus" style="margin-top: 8px; font-size: 12px; color: var(--text-secondary);"></p>
+    </div>
+  </div>
+
+  <!-- Parental Control Setup Modal -->
+  <div id="parentalSetupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width: 440px;">
+      <div class="modal-header">
+        <h3>Parental Control Password</h3>
+        <button id="closeParentalSetupBtn" class="btn btn-outline btn-sm" type="button">Close</button>
+      </div>
+      <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">
+        When enabled, XtreamGO asks for this password whenever the app is reopened.
+      </p>
+      <div id="parentalSetupErr" class="status-banner status-err hidden"></div>
+      <form id="parentalSetupForm" style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="field">
+          <label for="parentalNewPassword">Set Password (minimum 4 characters)</label>
+          <input id="parentalNewPassword" class="input" type="password" minlength="4" placeholder="Enter password" required />
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="submit" class="btn btn-primary" style="flex: 1;">Save &amp; Enable Lock</button>
+          <button id="disableParentalBtn" type="button" class="btn btn-danger hidden">Disable Lock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Get Android APK Modal -->
+  <div id="apkModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width: 780px;">
+      <div class="modal-header">
+        <div>
+          <h3>Download XtreamGO Android APK</h3>
+          <p style="font-size: 12px; color: var(--text-secondary);">Watch Shorts &amp; Dramas offline on Android phones, tablets, and TV.</p>
+        </div>
+        <button id="closeApkModalBtn" class="btn btn-outline btn-sm" type="button">Close</button>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
+        <span class="chip chip-red">v1.0.0</span>
+        <span class="chip">~25 MB</span>
+        <span class="chip">Android 7.0+</span>
+        <span class="chip chip-green">Safe &amp; Verified</span>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; margin-bottom: 16px;" class="apk-top-grid">
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <a id="apkDownloadAnchor" href="https://github.com/YOUR_USERNAME/XtreamGO/releases/latest/download/XtreamGO-release.apk" class="btn btn-primary" target="_blank" rel="noopener noreferrer">Download APK (Latest)</a>
+          <button id="copyApkLinkBtn" type="button" class="btn btn-outline btn-sm">Copy Direct Download Link</button>
+        </div>
+        <div style="background: #fff; padding: 8px; border-radius: 12px; text-align: center;">
+          <img id="apkQrImg" src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=https://github.com/YOUR_USERNAME/XtreamGO/releases/latest/download/XtreamGO-release.apk" width="112" height="112" alt="Scan to download XtreamGO APK" style="display: block;" />
+          <div style="color: #09090b; font-size: 10px; font-weight: 700; margin-top: 3px;">Scan on Phone</div>
+        </div>
+      </div>
+      <div class="device-grid">
+        <div class="device-card"><strong>Android Phones</strong><p style="font-size: 12px; color: var(--text-secondary);">Portrait Shorts &amp; offline downloads.</p></div>
+        <div class="device-card"><strong>Tablets</strong><p style="font-size: 12px; color: var(--text-secondary);">Adaptive widescreen cinema layout.</p></div>
+        <div class="device-card"><strong>Android TV / Firestick</strong><p style="font-size: 12px; color: var(--text-secondary);">Install via Downloader or USB.</p></div>
+        <div class="device-card"><strong>PC / Mac</strong><p style="font-size: 12px; color: var(--text-secondary);">Stream directly in this Web App.</p></div>
+      </div>
+      <div style="margin-top: 16px;">
+        <div style="display: flex; gap: 6px; margin-bottom: 10px;">
+          <button id="installTabMobile" type="button" class="filter-pill active">Mobile Install</button>
+          <button id="installTabTv" type="button" class="filter-pill">Android TV Install</button>
+        </div>
+        <div id="installStepsBox" class="panel" style="margin-bottom: 0; font-size: 13px; color: var(--text-secondary);"></div>
+      </div>
+      <p style="margin-top: 12px; font-size: 11px; color: var(--text-muted); word-break: break-all;">
+        SHA-256 Checksum: <code id="apkShaCode">REPLACE_WITH_RELEASE_SHA256_CHECKSUM</code>
+      </p>
+    </div>
+  </div>
+
+  <!-- Privacy Policy Modal -->
+  <div id="privacyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width: 560px;">
+      <div class="modal-header">
+        <h3>Privacy Policy</h3>
+        <button id="closePrivacyModalBtn" class="btn btn-outline btn-sm" type="button">Close</button>
+      </div>
+      <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 10px;">
+        XtreamGO uses Firebase Authentication and Firestore only to sync your signed-in account preferences, My List favorites, and watch progress.
+      </p>
+      <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 10px;">
+        Offline videos downloaded on the web app are stored strictly inside your browser's private IndexedDB storage on this device and can be deleted anytime from the Downloads tab.
+      </p>
+      <p style="font-size: 13px; color: var(--text-secondary);">
+        Your Parental Control password is stored locally as a SHA-256 hash so your device stays locked on reopen.
+      </p>
+    </div>
+  </div>
+
+  <!-- Unified StreamResolver Modal (IMDb ID, TMDB ID, Embed URL, Direct .m3u8/.mp4) -->
+  <div id="resolverModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width: 500px;">
+      <div class="modal-header">
+        <div>
+          <h3>Stream by ID or URL</h3>
+          <p style="font-size: 12px; color: var(--text-secondary);">Paste an IMDb ID (tt1300854), TMDB ID (68721), trusted HTTPS embed URL, or direct .m3u8 / .mp4 stream.</p>
+        </div>
+        <button id="closeResolverModalBtn" class="btn btn-outline btn-sm" type="button">Close</button>
+      </div>
+      <div id="resolverError" class="status-banner status-err hidden"></div>
+      <form id="resolverForm" style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="field">
+          <label for="resolverInput">IMDb ID / TMDB ID / HTTPS URL</label>
+          <input id="resolverInput" class="input" type="text" required placeholder="e.g. tt1300854 or https://.../video.m3u8" />
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <div class="field" style="flex: 1; min-width: 120px;">
+            <label for="resolverMediaType">Type</label>
+            <select id="resolverMediaType" class="input">
+              <option value="movie">Movie</option>
+              <option value="tv">TV / Series</option>
+              <option value="anime">Anime</option>
+            </select>
+          </div>
+          <div class="field" style="width: 90px;">
+            <label for="resolverSeason">Season</label>
+            <input id="resolverSeason" class="input" type="number" min="1" value="1" />
+          </div>
+          <div class="field" style="width: 90px;">
+            <label for="resolverEpisode">Episode</label>
+            <input id="resolverEpisode" class="input" type="number" min="1" value="1" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Resolve &amp; Play</button>
+      </form>
+      <p style="margin-top: 10px; font-size: 11px; color: var(--text-muted);">
+        Third-party embed sources are strictly streaming-only and run inside a sandboxed HTTPS iframe with domain allowlisting.
+      </p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

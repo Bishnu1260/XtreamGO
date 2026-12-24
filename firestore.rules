@@ -1,0 +1,342 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        (request.auth.token.email == 'kingkanxa001@gmail.com' && request.auth.token.email_verified == true) ||
+        (request.auth.token.email == 'admin.xtreamgo@secure.com' &&
+          (request.auth.token.email_verified == true ||
+            ('firebase' in request.auth.token &&
+             'sign_in_provider' in request.auth.token.firebase &&
+             request.auth.token.firebase.sign_in_provider == 'password'))) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId.size() <= 128 &&
+             (data.userId == request.auth.uid || isAdmin()) &&
+             data.email is string &&
+             data.email.size() <= 320 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 2048)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 500)) &&
+             (!('membership' in data) || (data.membership is string && data.membership.size() <= 100)) &&
+             (!('streamingQuality' in data) || (data.streamingQuality is string && data.streamingQuality.size() <= 60)) &&
+             (!('audioLanguage' in data) || (data.audioLanguage is string && data.audioLanguage.size() <= 80)) &&
+             (!('parentalControlsEnabled' in data) || data.parentalControlsEnabled is bool) &&
+             (!('parentalPin' in data) || (data.parentalPin is string && data.parentalPin.size() <= 16)) &&
+             (!('isActivated' in data) || data.isActivated is bool) &&
+             (!('emailVerified' in data) || data.emailVerified is bool) &&
+             (!('createdAt' in data) || isValidTimestamp(data.createdAt)) &&
+             (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidFavoriteItem(data) {
+      return data.id is string &&
+             data.id.size() <= 128 &&
+             data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.category is string &&
+             data.category.size() <= 50 &&
+             (!('posterUrl' in data) || (data.posterUrl is string && data.posterUrl.size() <= 2048)) &&
+             (!('rating' in data) || data.rating is number) &&
+             (!('year' in data) || (data.year is string && data.year.size() <= 20)) &&
+             (!('genre' in data) || (data.genre is string && data.genre.size() <= 80)) &&
+             (!('createdAt' in data) || isValidTimestamp(data.createdAt));
+    }
+
+    function isValidWatchHistory(data) {
+      return data.id is string &&
+             data.id.size() <= 128 &&
+             data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.itemId is string &&
+             data.itemId.size() <= 128 &&
+             data.title is string &&
+             data.title.size() <= 200 &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 50)) &&
+             (!('posterUrl' in data) || (data.posterUrl is string && data.posterUrl.size() <= 2048)) &&
+             (!('playbackPositionMs' in data) || data.playbackPositionMs is number) &&
+             (!('durationMs' in data) || data.durationMs is number) &&
+             (!('episodeTitle' in data) || (data.episodeTitle is string && data.episodeTitle.size() <= 200)) &&
+             (!('seasonNumber' in data) || data.seasonNumber is number) &&
+             (!('episodeNumber' in data) || data.episodeNumber is number) &&
+             (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidDownloadRecord(data) {
+      return data.id is string &&
+             data.id.size() <= 128 &&
+             data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() <= 200 &&
+             data.status is string &&
+             data.status.size() <= 40 &&
+             (!('itemId' in data) || (data.itemId is string && data.itemId.size() <= 128)) &&
+             (!('quality' in data) || (data.quality is string && data.quality.size() <= 60)) &&
+             (!('sizeBytes' in data) || data.sizeBytes is number) &&
+             (!('createdAt' in data) || isValidTimestamp(data.createdAt));
+    }
+
+    function isValidCatalogItem(data) {
+      return data.keys().hasAll(['id', 'title', 'type', 'videoUrl', 'showFirstOnHome', 'homePriority', 'isDeleted']) &&
+             data.keys().hasOnly([
+               'id', 'title', 'type', 'posterUrl', 'backdropUrl', 'rating', 'year', 'releaseDate',
+               'duration', 'synopsis', 'genres', 'categories', 'director', 'producers', 'language',
+               'cast', 'castMembers', 'videoUrl', 'sourceType', 'externalPackageName', 'fallbackUrl',
+               'episodes', 'provider', 'showFirstOnHome', 'homePriority', 'pinSection', 'pinOrder',
+               'isDeleted', 'createdAtMs', 'updatedAtMs', 'updatedAt'
+             ]) &&
+             isValidId(data.id) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.type in ['MOVIE', 'SHORT_DRAMA'] &&
+             data.videoUrl is string && data.videoUrl.size() <= 2048 &&
+             data.showFirstOnHome is bool &&
+             data.homePriority is number &&
+             data.isDeleted is bool &&
+             (!('posterUrl' in data) || (data.posterUrl is string && data.posterUrl.size() <= 2048)) &&
+             (!('backdropUrl' in data) || (data.backdropUrl is string && data.backdropUrl.size() <= 2048)) &&
+             (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 10)) &&
+             (!('year' in data) || (data.year is string && data.year.size() <= 20)) &&
+             (!('releaseDate' in data) || (data.releaseDate is string && data.releaseDate.size() <= 40)) &&
+             (!('duration' in data) || (data.duration is string && data.duration.size() <= 60)) &&
+             (!('synopsis' in data) || (data.synopsis is string && data.synopsis.size() <= 2000)) &&
+             (!('director' in data) || (data.director is string && data.director.size() <= 240)) &&
+             (!('language' in data) || (data.language is string && data.language.size() <= 60)) &&
+             (!('provider' in data) || (data.provider is string && data.provider.size() <= 60)) &&
+             (!('sourceType' in data) || data.sourceType in ['DIRECT_URL', 'WEB_EMBED', 'EXTERNAL_APP']) &&
+             (!('externalPackageName' in data) || (data.externalPackageName is string && data.externalPackageName.size() <= 200)) &&
+             (!('fallbackUrl' in data) || (data.fallbackUrl is string && data.fallbackUrl.size() <= 2048)) &&
+             (!('pinSection' in data) || data.pinSection in ['HERO', 'SPOTLIGHT']) &&
+             (!('pinOrder' in data) || (data.pinOrder is number && data.pinOrder >= 0 && data.pinOrder <= 1000)) &&
+             (!('createdAtMs' in data) || data.createdAtMs is number) &&
+             (!('updatedAtMs' in data) || data.updatedAtMs is number) &&
+             (!('genres' in data) || (data.genres is list && data.genres.size() <= 15 && (data.genres.size() == 0 || data.genres[0] is string))) &&
+             (!('categories' in data) || (data.categories is list && data.categories.size() <= 15 && (data.categories.size() == 0 || data.categories[0] is string))) &&
+             (!('producers' in data) || (data.producers is list && data.producers.size() <= 15 && (data.producers.size() == 0 || data.producers[0] is string))) &&
+             (!('cast' in data) || (data.cast is list && data.cast.size() <= 30 && (data.cast.size() == 0 || data.cast[0] is string))) &&
+             (!('castMembers' in data) || (data.castMembers is list && data.castMembers.size() <= 30)) &&
+             (!('episodes' in data) || (data.episodes is list && data.episodes.size() <= 100)) &&
+             (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidLiveChannel(data) {
+      return data.keys().hasAll(['id', 'name', 'streamUrl', 'country']) &&
+             data.keys().hasOnly([
+               'id', 'name', 'streamUrl', 'category', 'categories', 'country', 'logo',
+               'language', 'channelNumber', 'rating', 'provider', 'networkOwner',
+               'currentShow', 'nextShow', 'synopsis', 'isLive', 'showFirstOnHome',
+               'homePriority', 'pinSection', 'pinOrder', 'isDeleted', 'createdAtMs',
+               'updatedAtMs', 'updatedAt'
+             ]) &&
+             isValidId(data.id) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+             data.streamUrl is string && data.streamUrl.size() <= 2048 &&
+             data.country is string && data.country.size() <= 20 &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 60)) &&
+             (!('categories' in data) || (data.categories is list && data.categories.size() <= 15 && (data.categories.size() == 0 || data.categories[0] is string))) &&
+             (!('logo' in data) || (data.logo is string && data.logo.size() <= 2048)) &&
+             (!('language' in data) || (data.language is string && data.language.size() <= 60)) &&
+             (!('channelNumber' in data) || (data.channelNumber is string && data.channelNumber.size() <= 20)) &&
+             (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 10)) &&
+             (!('provider' in data) || (data.provider is string && data.provider.size() <= 60)) &&
+             (!('networkOwner' in data) || (data.networkOwner is string && data.networkOwner.size() <= 120)) &&
+             (!('currentShow' in data) || (data.currentShow is string && data.currentShow.size() <= 180)) &&
+             (!('nextShow' in data) || (data.nextShow is string && data.nextShow.size() <= 180)) &&
+             (!('synopsis' in data) || (data.synopsis is string && data.synopsis.size() <= 1000)) &&
+             (!('isLive' in data) || data.isLive is bool) &&
+             (!('showFirstOnHome' in data) || data.showFirstOnHome is bool) &&
+             (!('homePriority' in data) || data.homePriority is number) &&
+             (!('pinSection' in data) || data.pinSection in ['HERO', 'SPOTLIGHT']) &&
+             (!('pinOrder' in data) || (data.pinOrder is number && data.pinOrder >= 0 && data.pinOrder <= 1000)) &&
+             (!('isDeleted' in data) || data.isDeleted is bool) &&
+             (!('createdAtMs' in data) || data.createdAtMs is number) &&
+             (!('updatedAtMs' in data) || data.updatedAtMs is number) &&
+             (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidCategoryItem(data) {
+      return data.keys().hasAll(['id', 'name', 'scope', 'order']) &&
+             data.keys().hasOnly([
+               'id', 'name', 'scope', 'order', 'isDeleted', 'createdAtMs', 'updatedAtMs', 'updatedAt'
+             ]) &&
+             isValidId(data.id) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.scope in ['ALL', 'MOVIE', 'SHORT_DRAMA', 'LIVE_TV'] &&
+             data.order is number && data.order >= 0 && data.order <= 10000 &&
+             (!('isDeleted' in data) || data.isDeleted is bool) &&
+             (!('createdAtMs' in data) || data.createdAtMs is number) &&
+             (!('updatedAtMs' in data) || data.updatedAtMs is number) &&
+             (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidBannerConfig(data) {
+      return data.keys().hasAll(['id', 'title', 'message', 'active', 'timestamp']) &&
+             data.keys().hasOnly(['id', 'title', 'message', 'active', 'timestamp', 'updatedAt']) &&
+             isValidId(data.id) &&
+             data.title is string && data.title.size() <= 120 &&
+             data.message is string && data.message.size() <= 500 &&
+             data.active is bool &&
+             data.timestamp is number &&
+             (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidHeroBanner(data) {
+      return data.keys().hasAll(['id', 'posterUrl', 'order']) &&
+             data.keys().hasOnly([
+               'id', 'title', 'subtitle', 'badgeText', 'posterUrl', 'linkedMediaId',
+               'videoUrl', 'order', 'isDeleted', 'createdAtMs', 'updatedAtMs', 'updatedAt'
+             ]) &&
+             isValidId(data.id) &&
+             data.posterUrl is string && data.posterUrl.size() <= 1000 &&
+             data.order is number && data.order >= 0 && data.order <= 1000 &&
+             (!('title' in data) || (data.title is string && data.title.size() <= 150)) &&
+             (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 300)) &&
+             (!('badgeText' in data) || (data.badgeText is string && data.badgeText.size() <= 40)) &&
+             (!('linkedMediaId' in data) || (data.linkedMediaId is string && data.linkedMediaId.size() <= 128)) &&
+             (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 2000)) &&
+             (!('isDeleted' in data) || data.isDeleted is bool) &&
+             (!('createdAtMs' in data) || data.createdAtMs is number) &&
+             (!('updatedAtMs' in data) || data.updatedAtMs is number) &&
+             (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'subject', 'salutation', 'mainBody', 'endingLines', 'senderName', 'timestampMs', 'active']) &&
+             data.keys().hasOnly([
+               'id', 'subject', 'salutation', 'mainBody', 'endingLines', 'senderName',
+               'timestampMs', 'active', 'updatedAt'
+             ]) &&
+             isValidId(data.id) &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 180 &&
+             data.salutation is string && data.salutation.size() <= 160 &&
+             data.mainBody is string && data.mainBody.size() >= 1 && data.mainBody.size() <= 3000 &&
+             data.endingLines is string && data.endingLines.size() <= 400 &&
+             data.senderName is string && data.senderName.size() <= 120 &&
+             data.timestampMs is number &&
+             data.active is bool &&
+             (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    // Admin allowlist (read-only for self)
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+      allow list, create, update, delete: if false;
+    }
+
+    // User profile matching uid (strict PII isolation, owner + admin activation management)
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming());
+      allow update: if isValidId(userId) && (isOwner(userId) || isAdmin()) && isValidUserProfile(incoming()) && incoming().userId == existing().userId;
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Favorites subcollection
+      match /favorites/{favId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isValidId(favId) && isOwner(userId) && isValidFavoriteItem(incoming());
+        allow update: if isValidId(favId) && isOwner(userId) && isValidFavoriteItem(incoming()) && incoming().userId == existing().userId;
+        allow delete: if isValidId(favId) && isOwner(userId);
+      }
+
+      // History subcollection
+      match /history/{historyId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isValidId(historyId) && isOwner(userId) && isValidWatchHistory(incoming());
+        allow update: if isValidId(historyId) && isOwner(userId) && isValidWatchHistory(incoming()) && incoming().userId == existing().userId;
+        allow delete: if isValidId(historyId) && isOwner(userId);
+      }
+
+      // Downloads subcollection
+      match /downloads/{downloadId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isValidId(downloadId) && isOwner(userId) && isValidDownloadRecord(incoming());
+        allow update: if isValidId(downloadId) && isOwner(userId) && isValidDownloadRecord(incoming()) && incoming().userId == existing().userId;
+        allow delete: if isValidId(downloadId) && isOwner(userId);
+      }
+    }
+
+    // Admin-managed VOD catalog (Movies, Short Dramas) - public catalog read, admin-only write
+    match /catalog/{mediaId} {
+      allow get, list: if true;
+      allow create: if isAdmin() && isValidId(mediaId) && isValidCatalogItem(incoming());
+      allow update: if isAdmin() && isValidId(mediaId) && isValidCatalogItem(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(mediaId);
+    }
+
+    // Global Live Channels collection: public read, admin-only write
+    match /channels/{channelId} {
+      allow get, list: if true;
+      allow create: if isAdmin() && isValidId(channelId) && isValidLiveChannel(incoming());
+      allow update: if isAdmin() && isValidId(channelId) && isValidLiveChannel(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(channelId);
+    }
+
+    // Admin Dynamic Categories collection: public read, admin-only write
+    match /categories/{categoryId} {
+      allow get, list: if true;
+      allow create: if isAdmin() && isValidId(categoryId) && isValidCategoryItem(incoming());
+      allow update: if isAdmin() && isValidId(categoryId) && isValidCategoryItem(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // Admin-managed Multi-Poster Hero Banner slides: public read, admin-only write
+    match /hero_banners/{slideId} {
+      allow get, list: if true;
+      allow create: if isAdmin() && isValidId(slideId) && isValidHeroBanner(incoming());
+      allow update: if isAdmin() && isValidId(slideId) && isValidHeroBanner(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(slideId);
+    }
+
+    // Global Home Announcement Banner configuration: public read, admin-only write
+    match /app_config/{configId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(configId) && isValidBannerConfig(incoming());
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // Admin-dispatched User Notification Messages (public read, admin-only write)
+    match /notifications/{notificationId} {
+      allow get, list: if true;
+      allow create: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming());
+      allow update: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+  }
+}

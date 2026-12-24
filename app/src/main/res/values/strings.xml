@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">XtreamGO</string>
+    <string name="default_web_client_id" translatable="false">414243950868-vr4p3jotnt9utrhne390t9j3c7sp07tf.apps.googleusercontent.com</string>
+    <string name="parental_lock_title">Parental Control Lock</string>
+    <string name="parental_lock_subtitle">Enter your password to reopen and unlock XtreamGO.</string>
+    <string name="parental_lock_password_label">Parental Password</string>
+    <string name="parental_lock_password_placeholder">Enter your password</string>
+    <string name="parental_lock_unlock_action">Unlock App</string>
+    <string name="parental_lock_signout_action">Sign Out</string>
+    <string name="parental_lock_error_empty">Please enter your parental control password.</string>
+    <string name="parental_lock_error_wrong">Incorrect password. Please try again.</string>
+    <string name="parental_lock_show_password">Show password</string>
+    <string name="parental_lock_hide_password">Hide password</string>
+    <string name="player_switch_to_landscape">Switch to Landscape</string>
+    <string name="player_switch_to_portrait">Switch to Portrait</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "XtreamGO",
+  "description": "A modern, cinematic streaming application for Movies, Short Dramas, Live TV channels, and offline downloads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

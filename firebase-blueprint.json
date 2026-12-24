@@ -1,0 +1,249 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile with preferences and elite membership badge",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "membership": { "type": "string" },
+        "streamingQuality": { "type": "string" },
+        "audioLanguage": { "type": "string" },
+        "parentalControlsEnabled": { "type": "boolean" },
+        "parentalPin": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email"]
+    },
+    "FavoriteItem": {
+      "title": "FavoriteItem",
+      "description": "User bookmarked movie, series, anime, or live tv channel",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "rating": { "type": "number" },
+        "year": { "type": "string" },
+        "genre": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "category"]
+    },
+    "WatchHistory": {
+      "title": "WatchHistory",
+      "description": "Tracked user playback position and history",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "itemId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "playbackPositionMs": { "type": "number" },
+        "durationMs": { "type": "number" },
+        "episodeTitle": { "type": "string" },
+        "seasonNumber": { "type": "number" },
+        "episodeNumber": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "itemId", "title"]
+    },
+    "DownloadRecord": {
+      "title": "DownloadRecord",
+      "description": "Offline download tracking record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "itemId": { "type": "string" },
+        "title": { "type": "string" },
+        "quality": { "type": "string" },
+        "sizeBytes": { "type": "number" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "status"]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Admin-managed Movie or Short Drama metadata stored in Firestore",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["MOVIE", "SHORT_DRAMA"] },
+        "posterUrl": { "type": "string" },
+        "backdropUrl": { "type": "string" },
+        "rating": { "type": "number" },
+        "year": { "type": "string" },
+        "releaseDate": { "type": "string" },
+        "duration": { "type": "string" },
+        "synopsis": { "type": "string" },
+        "genres": { "type": "array" },
+        "categories": { "type": "array" },
+        "director": { "type": "string" },
+        "producers": { "type": "array" },
+        "language": { "type": "string" },
+        "cast": { "type": "array" },
+        "castMembers": { "type": "array" },
+        "videoUrl": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["DIRECT_URL", "WEB_EMBED", "EXTERNAL_APP"] },
+        "externalPackageName": { "type": "string" },
+        "fallbackUrl": { "type": "string" },
+        "episodes": { "type": "array" },
+        "provider": { "type": "string" },
+        "showFirstOnHome": { "type": "boolean" },
+        "homePriority": { "type": "number" },
+        "pinSection": { "type": "string", "enum": ["HERO", "SPOTLIGHT"] },
+        "pinOrder": { "type": "number" },
+        "isDeleted": { "type": "boolean" },
+        "createdAtMs": { "type": "number" },
+        "updatedAtMs": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "type", "videoUrl", "showFirstOnHome", "homePriority", "isDeleted"]
+    },
+    "LiveChannel": {
+      "title": "LiveChannel",
+      "description": "Curated or admin-managed Indian and Nepali Live TV channel",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "streamUrl": { "type": "string" },
+        "category": { "type": "string" },
+        "categories": { "type": "array" },
+        "country": { "type": "string" },
+        "logo": { "type": "string" },
+        "language": { "type": "string" },
+        "channelNumber": { "type": "string" },
+        "rating": { "type": "number" },
+        "provider": { "type": "string" },
+        "networkOwner": { "type": "string" },
+        "currentShow": { "type": "string" },
+        "nextShow": { "type": "string" },
+        "synopsis": { "type": "string" },
+        "isLive": { "type": "boolean" },
+        "showFirstOnHome": { "type": "boolean" },
+        "homePriority": { "type": "number" },
+        "pinSection": { "type": "string", "enum": ["HERO", "SPOTLIGHT"] },
+        "pinOrder": { "type": "number" },
+        "isDeleted": { "type": "boolean" },
+        "createdAtMs": { "type": "number" },
+        "updatedAtMs": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "streamUrl", "country"]
+    },
+    "CategoryItem": {
+      "title": "CategoryItem",
+      "description": "Admin-managed dynamic category for Home rows and Live TV filters",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "scope": { "type": "string", "enum": ["ALL", "MOVIE", "SHORT_DRAMA", "LIVE_TV"] },
+        "order": { "type": "number" },
+        "isDeleted": { "type": "boolean" },
+        "createdAtMs": { "type": "number" },
+        "updatedAtMs": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "scope", "order"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Server-managed administrator role assignment",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "role": { "type": "string" }
+      },
+      "required": ["uid", "role"]
+    },
+    "BannerConfig": {
+      "title": "BannerConfig",
+      "description": "Admin-managed Home announcement banner details persisted across app sessions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "active": { "type": "boolean" },
+        "timestamp": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "message", "active", "timestamp"]
+    },
+    "HeroBanner": {
+      "title": "HeroBanner",
+      "description": "Admin-managed Home Hero Banner poster slides (1..N) with auto-slide ordering",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "badgeText": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "linkedMediaId": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "order": { "type": "number" },
+        "isDeleted": { "type": "boolean" },
+        "createdAtMs": { "type": "number" },
+        "updatedAtMs": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "posterUrl", "order"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile with preference settings"
+    },
+    "/users/{userId}/favorites/{favId}": {
+      "schema": { "$ref": "#/entities/FavoriteItem" },
+      "description": "User saved favorites and watchlists"
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/WatchHistory" },
+      "description": "Playback progress and watch history"
+    },
+    "/users/{userId}/downloads/{downloadId}": {
+      "schema": { "$ref": "#/entities/DownloadRecord" },
+      "description": "Tracked offline downloads"
+    },
+    "/catalog/{mediaId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "Admin-managed Movies and Short Dramas catalog with Home ordering"
+    },
+    "/channels/{channelId}": {
+      "schema": { "$ref": "#/entities/LiveChannel" },
+      "description": "Live TV channels for Indian and Nepali broadcasting"
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CategoryItem" },
+      "description": "Admin-managed dynamic categories for Movies, Short Dramas, and Live TV"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Allowlisted admin accounts"
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/BannerConfig" },
+      "description": "Global announcement banner configuration managed by Admin"
+    },
+    "/hero_banners/{slideId}": {
+      "schema": { "$ref": "#/entities/HeroBanner" },
+      "description": "Multi-poster Home Hero Banner slides managed by Admin"
+    }
+  }
+}

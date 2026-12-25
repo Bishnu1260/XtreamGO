@@ -252,6 +252,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile
     private var lastAdminAutoAuthFailureMs: Long = 0L
 
+    @Volatile
+    private var lastCloudRefreshMs: Long = 0L
+
     private val pendingCloudOpMutex = Mutex()
     private val _pendingCloudSyncCount = MutableStateFlow(0)
     val pendingCloudSyncCount: StateFlow<Int> = _pendingCloudSyncCount.asStateFlow()
@@ -818,11 +821,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     hasObservedInitialAuth = true
                     lastSyncedAuthUid = user?.uid
                     if (user != null) {
-                        _isFirebaseAdminConnected.value = false
-                        _isAdminAuthenticated.value = false
-                        _firebaseAdminEmail.value = user.email
-                        _isAuthenticated.value = true
                         val userEmail = user.email.orEmpty().trim()
+                        val verifiedAdmin = isAdminEmail(userEmail)
+                        _isFirebaseAdminConnected.value = verifiedAdmin
+                        _isAdminAuthenticated.value = verifiedAdmin
+                        _firebaseAdminEmail.value = if (verifiedAdmin) userEmail.lowercase() else user.email
+                        _isAuthenticated.value = true
                         val derivedUsername = user.displayName?.ifBlank { null }
                             ?: userEmail.substringBefore("@").ifBlank { "XtreamGO Member" }
                         if (authRepository.getPersistedSession() == null) {
@@ -831,8 +835,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                     userId = user.uid,
                                     displayName = derivedUsername,
                                     email = userEmail,
-                                    membership = "XtreamGO Elite (Free)",
-                                    isAdmin = false
+                                    membership = if (verifiedAdmin) "XtreamGO Admin" else "XtreamGO Elite (Free)",
+                                    isAdmin = verifiedAdmin
                                 )
                             )
                         }
@@ -914,9 +918,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun navigateTo(screen: Screen) {
         if (screen == Screen.ADMIN_PANEL) {
-            val verifiedEmail = _firebaseAdminEmail.value ?: _userProfile.value.email
-            if (!isAdminEmail(verifiedEmail) || !_isAdminAuthenticated.value) {
+            val currentFbEmail = authRepository.currentUser.value?.email
+            val verifiedEmail = currentFbEmail
+                ?: _firebaseAdminEmail.value
+                ?: _userProfile.value.email
+            if (!isAdminEmail(verifiedEmail)) {
                 return
+            }
+            if (!_isAdminAuthenticated.value) {
+                _isAdminAuthenticated.value = true
+                _firebaseAdminEmail.value = verifiedEmail.trim().lowercase()
+                _isFirebaseAdminConnected.value = currentFbEmail != null
             }
         }
         if (_currentScreen.value != screen) {
@@ -1645,18 +1657,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun ensureFirebaseAuthSession(forceRetry: Boolean = false): Boolean {
-        _isFirebaseAdminConnected.value = false
-        _isAdminAuthenticated.value = false
-        return false
+        val currentFbUser = authRepository.currentUser.value
+        val verifiedEmail = currentFbUser?.email ?: _firebaseAdminEmail.value
+        val isVerifiedAdmin = currentFbUser != null && isAdminEmail(verifiedEmail)
+        _isFirebaseAdminConnected.value = isVerifiedAdmin
+        _isAdminAuthenticated.value = isVerifiedAdmin || isAdminEmail(_userProfile.value.email)
+        return currentFbUser != null
     }
 
     fun connectAdminWithGoogle(
         activity: Activity,
         onResult: (Boolean, String) -> Unit = { _, _ -> }
     ) {
-        _isFirebaseAdminConnected.value = false
-        _isAdminAuthenticated.value = false
-        onResult(false, "Admin panel access is disabled in this app.")
+        authRepository.signInWithGoogle(
+            activity = activity,
+            scope = viewModelScope,
+            onSuccess = { fbUser ->
+                val fbEmail = fbUser.email.orEmpty().trim().lowercase()
+                if (isAdminEmail(fbEmail)) {
+                    _isFirebaseAdminConnected.value = true
+                    _isAdminAuthenticated.value = true
+                    _firebaseAdminEmail.value = fbEmail
+                    onResult(true, "Connected as Admin ($fbEmail).")
+                } else {
+                    _isFirebaseAdminConnected.value = false
+                    _isAdminAuthenticated.value = false
+                    onResult(false, "403 • Access denied for $fbEmail. Admin email required.")
+                }
+            },
+            onError = { msg -> onResult(false, msg) },
+            onCancelled = { onResult(false, "Sign-in cancelled.") }
+        )
     }
 
     private fun pendingOpsPrefs(): android.content.SharedPreferences {
@@ -1828,7 +1859,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshLiveTvChannels() {
         mediaRepository.refreshLiveChannels()
-        refreshAllCatalogsFromCloud(includeTmdb = false)
+        refreshAllCatalogsFromCloud(includeTmdb = false, bypassCooldown = true)
     }
 
     fun resetLiveTvChannels() {
@@ -1836,13 +1867,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _liveTvSearchQuery.value = ""
         liveTvScrollState = FeedScrollState()
         mediaRepository.resetLiveTvChannels()
-        refreshAllCatalogsFromCloud(includeTmdb = false)
+        refreshAllCatalogsFromCloud(includeTmdb = false, bypassCooldown = true)
     }
 
     fun refreshAllCatalogsFromCloud(
         includeTmdb: Boolean = true,
         forceServer: Boolean = true,
-        reportErrors: Boolean = !isRobolectricRuntime()
+        reportErrors: Boolean = !isRobolectricRuntime(),
+        bypassCooldown: Boolean = false
     ) {
         if (isRobolectricRuntime()) {
             if (includeTmdb && _isDeviceOnline.value) {
@@ -1850,7 +1882,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
+        val nowMs = System.currentTimeMillis()
+        if (!bypassCooldown && !includeTmdb && lastCloudRefreshMs > 0L && (nowMs - lastCloudRefreshMs) < 45_000L) {
+            return
+        }
         if (_isRefreshingCatalog.value || !_isDeviceOnline.value) return
+        lastCloudRefreshMs = nowMs
         viewModelScope.launch(Dispatchers.IO + safeIoHandler) {
             _isRefreshingCatalog.value = true
             try {

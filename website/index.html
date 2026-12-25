@@ -5,26 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>XtreamGO — Stream Movies, Short Dramas &amp; Live TV</title>
   <meta name="description" content="Watch Movies, Short Dramas, and Live TV online or offline inside XtreamGO Web." />
-  <meta name="theme-color" content="#09090b" />
+  <meta name="theme-color" content="#070709" />
+  <link rel="icon" type="image/png" href="assets/xtreamgo_logo.png" />
   <style>
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
 :root {
-  --bg-obsidian: #09090b;
-  --bg-surface: #121216;
-  --bg-card: #18181b;
-  --bg-elevated: #222228;
-  --bg-glass: rgba(9, 9, 11, 0.88);
-  --accent-red: #ef4444;
-  --accent-red-dark: #dc2626;
-  --gold: #d4af37;
-  --gold-light: #f5c84c;
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
-  --border-subtle: #27272a;
-  --border-accent: rgba(239, 68, 68, 0.42);
-  --border-gold: rgba(212, 175, 55, 0.36);
+  --bg-obsidian: #070709;
+  --bg-surface: #111114;
+  --bg-card: #16161b;
+  --bg-elevated: #202027;
+  --bg-glass: rgba(7, 7, 9, 0.86);
+  --accent-red: #f59e0b;
+  --accent-red-dark: #b45309;
+  --gold: #f59e0b;
+  --gold-light: #fde68a;
+  --text-primary: #fffbeb;
+  --text-secondary: #c9c1ad;
+  --text-muted: #8b8577;
+  --border-subtle: rgba(253, 230, 138, 0.12);
+  --border-accent: rgba(245, 158, 11, 0.48);
+  --border-gold: rgba(245, 158, 11, 0.42);
   --live-green: #22c55e;
   --radius-sm: 10px;
   --radius-md: 14px;
@@ -41,8 +42,8 @@
 html, body {
   min-height: 100%;
   background:
-    radial-gradient(ellipse 60% 35% at 18% 0%, rgba(239, 68, 68, 0.14), transparent 65%),
-    radial-gradient(ellipse 45% 30% at 88% 4%, rgba(212, 175, 55, 0.08), transparent 65%),
+    radial-gradient(ellipse 65% 38% at 16% 0%, rgba(245, 158, 11, 0.12), transparent 65%),
+    radial-gradient(ellipse 48% 32% at 88% 4%, rgba(180, 83, 9, 0.10), transparent 65%),
     var(--bg-obsidian);
   color: var(--text-primary);
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -66,6 +67,181 @@ a:hover {
 
 .hidden {
   display: none !important;
+}
+
+/* Pure Golden animated vertical side lines (no blue) */
+@keyframes xtreamGoldFlow {
+  0% { background-position: 0% 0%; opacity: 0.78; }
+  50% { background-position: 0% 100%; opacity: 1; }
+  100% { background-position: 0% 0%; opacity: 0.78; }
+}
+
+.xtream-edge-glow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(180deg, #b45309 0%, #f59e0b 28%, #fde68a 50%, #fffce0 62%, #f59e0b 82%, #b45309 100%);
+  background-size: 100% 240%;
+  animation: xtreamGoldFlow 4.2s ease-in-out infinite;
+}
+
+.xtream-edge-fixed {
+  position: fixed;
+  z-index: 35;
+  width: 4px;
+  opacity: 0.85;
+}
+
+.xtream-edge-left {
+  left: 0;
+  box-shadow: 0 0 18px 4px rgba(245, 158, 11, 0.45), 0 0 32px 10px rgba(180, 83, 9, 0.30);
+}
+
+.xtream-edge-right {
+  right: 0;
+  animation-delay: -2.1s;
+  box-shadow: 0 0 18px 4px rgba(245, 158, 11, 0.45), 0 0 32px 10px rgba(180, 83, 9, 0.30);
+}
+
+/* JioHotstar / DGO-style XtreamGO opening intro (zero skip, zero mute, real app logo) */
+@keyframes xtreamLogoArrive {
+  0% { opacity: 0; transform: perspective(900px) rotateY(-20deg) scale(0.64); }
+  58% { opacity: 1; transform: perspective(900px) rotateY(2deg) scale(1.03); }
+  100% { opacity: 1; transform: perspective(900px) rotateY(0deg) scale(1); }
+}
+
+@keyframes xtreamSheenSweep {
+  0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+  20% { opacity: 0.9; }
+  80% { opacity: 0.85; }
+  100% { transform: translateX(220%) skewX(-22deg); opacity: 0; }
+}
+
+@keyframes xtreamRuleExpand {
+  0% { transform: scaleX(0); opacity: 0; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+
+@keyframes xtreamTextWrite {
+  0% { clip-path: inset(0 100% 0 0); opacity: 0; transform: translateY(10px); }
+  18% { opacity: 1; }
+  100% { clip-path: inset(0 0% 0 0); opacity: 1; transform: translateY(0); }
+}
+
+@keyframes xtreamIntroExit {
+  0% { opacity: 1; transform: scale(1); pointer-events: auto; }
+  100% { opacity: 0; transform: scale(1.035); visibility: hidden; pointer-events: none; }
+}
+
+.xtream-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: radial-gradient(circle at 50% 46%, #1f1407 0%, #0e0e10 38%, #070709 78%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+  animation: xtreamIntroExit 0.48s cubic-bezier(0.22, 1, 0.36, 1) 2.98s forwards;
+}
+
+.xtream-intro-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.xtream-intro-edge {
+  opacity: 0.56;
+}
+
+.xtream-intro-stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.xtream-intro-logo-wrap {
+  position: relative;
+  width: clamp(128px, 34vw, 174px);
+  height: clamp(128px, 34vw, 174px);
+  border-radius: 30px;
+  overflow: hidden;
+  opacity: 0;
+  animation: xtreamLogoArrive 1.32s cubic-bezier(0.22, 1, 0.36, 1) 0.16s forwards;
+  -webkit-mask-image: radial-gradient(circle at center, #000 58%, rgba(0, 0, 0, 0.25) 86%, transparent 100%);
+  mask-image: radial-gradient(circle at center, #000 58%, rgba(0, 0, 0, 0.25) 86%, transparent 100%);
+}
+
+.xtream-intro-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.xtream-intro-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 251, 235, 0.55) 50%, rgba(245, 158, 11, 0.22) 62%, transparent 100%);
+  width: 56%;
+  opacity: 0;
+  pointer-events: none;
+  animation: xtreamSheenSweep 0.78s cubic-bezier(0.4, 0, 0.2, 1) 1.24s forwards;
+}
+
+.xtream-intro-rule {
+  width: min(156px, 46vw);
+  height: 1.5px;
+  margin-top: 6px;
+  background: linear-gradient(90deg, transparent, #b45309, #fde68a, #f59e0b, #b45309, transparent);
+  transform: scaleX(0);
+  opacity: 0;
+  animation: xtreamRuleExpand 0.48s cubic-bezier(0.22, 1, 0.36, 1) 1.42s forwards;
+}
+
+.xtream-intro-brand {
+  margin-top: 12px;
+  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+  font-size: clamp(28px, 6.2vw, 38px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 1.6px;
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+  animation: xtreamTextWrite 0.66s cubic-bezier(0.22, 1, 0.36, 1) 1.48s forwards;
+}
+
+.xtream-intro-brand-x {
+  color: #fffbeb;
+}
+
+.xtream-intro-brand-go {
+  color: #f59e0b;
+  letter-spacing: 1.8px;
+}
+
+.xtream-intro-tagline {
+  margin-top: 8px;
+  font-size: clamp(11px, 2.8vw, 13px);
+  font-weight: 600;
+  letter-spacing: 1.8px;
+  color: rgba(253, 230, 138, 0.92);
+  white-space: nowrap;
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+  animation: xtreamTextWrite 0.78s cubic-bezier(0.22, 1, 0.36, 1) 1.94s forwards;
 }
 
 /* Sticky Navbar */
@@ -98,14 +274,28 @@ a:hover {
 }
 
 .brand-badge {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  background: linear-gradient(135deg, var(--accent-red), var(--accent-red-dark));
-  color: #fff;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f59e0b, #b45309);
+  color: #070709;
   display: grid;
   place-items: center;
-  box-shadow: 0 6px 20px rgba(239, 68, 68, 0.35);
+  overflow: hidden;
+  border: 1px solid rgba(253, 230, 138, 0.28);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.28);
+}
+
+.brand-badge-logo {
+  background: #0e0e10;
+  padding: 0;
+}
+
+.brand-badge-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .brand-title {
@@ -116,7 +306,7 @@ a:hover {
 }
 
 .brand-title span {
-  color: var(--accent-red);
+  color: var(--gold);
 }
 
 .brand-sub {
@@ -153,16 +343,16 @@ a:hover {
 }
 
 .nav-pill:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(253, 230, 138, 0.08);
   color: var(--text-primary);
 }
 
 .nav-pill.active {
-  background: var(--accent-red);
-  color: #fff;
-  border-color: transparent;
-  font-weight: 700;
-  box-shadow: 0 4px 16px rgba(239, 68, 68, 0.32);
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #070709;
+  border-color: rgba(253, 230, 138, 0.35);
+  font-weight: 800;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.32);
 }
 
 .filter-pill {
@@ -290,23 +480,26 @@ a:hover {
 }
 
 .btn-primary {
-  background: var(--accent-red);
-  color: #fff;
-  box-shadow: 0 8px 24px rgba(239, 68, 68, 0.3);
+  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
+  color: #070709;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.30);
 }
 
 .btn-primary:hover {
-  background: var(--accent-red-dark);
+  background: linear-gradient(135deg, #fef3c7 0%, #fbbf24 100%);
+  box-shadow: 0 10px 28px rgba(245, 158, 11, 0.42);
 }
 
 .btn-gold {
-  background: linear-gradient(90deg, var(--gold), var(--gold-light));
-  color: #09090b;
-  box-shadow: 0 8px 24px rgba(212, 175, 55, 0.24);
+  background: linear-gradient(135deg, var(--gold), var(--gold-light));
+  color: #070709;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.26);
 }
 
 .btn-gold:hover {
-  box-shadow: 0 10px 28px rgba(212, 175, 55, 0.36);
+  box-shadow: 0 10px 28px rgba(245, 158, 11, 0.40);
 }
 
 .btn-outline {
@@ -674,8 +867,8 @@ a:hover {
   position: absolute;
   top: 8px;
   left: 8px;
-  background: var(--accent-red);
-  color: #fff;
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
+  color: #070709;
   font-size: 10px;
   font-weight: 800;
   padding: 2px 7px;
@@ -794,8 +987,8 @@ a:hover {
 }
 
 .live-search-input:focus {
-  border-color: #00D2FF;
-  box-shadow: 0 0 0 2px rgba(0, 210, 255, 0.18);
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
 }
 
 @media (max-width: 560px) {
@@ -835,10 +1028,10 @@ a:hover {
 }
 
 .live-pill.active {
-  border-color: #00D2FF;
-  background: rgba(0, 210, 255, 0.15);
-  color: #00D2FF;
-  box-shadow: 0 0 14px rgba(0, 210, 255, 0.28);
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.28);
 }
 
 /* Strictly 3 columns on mobile, 4 columns on desktop/tablet/TV */
@@ -863,17 +1056,18 @@ a:hover {
 
 .live-card {
   position: relative;
-  aspect-ratio: 16 / 10;
-  background: rgba(19, 25, 36, 0.6);
+  aspect-ratio: 1 / 1;
+  background: rgba(20, 20, 24, 0.88);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 8px;
+  border-radius: 16px;
+  padding: 12px 8px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 8px;
   cursor: pointer;
   overflow: hidden;
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.16s ease;
@@ -881,8 +1075,8 @@ a:hover {
 
 .live-card:hover,
 .live-card.active {
-  border-color: #00D2FF;
-  box-shadow: 0 0 18px rgba(0, 210, 255, 0.34);
+  border-color: #f59e0b;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.36);
   transform: translateY(-2px);
 }
 
@@ -968,16 +1162,16 @@ a:hover {
 
 .live-switch-btn:hover,
 .live-switch-btn.active {
-  border-color: #00D2FF;
-  background: rgba(0, 210, 255, 0.16);
-  color: #00D2FF;
-  box-shadow: 0 0 12px rgba(0, 210, 255, 0.3);
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.3);
 }
 
 .chip-primary-platform {
-  background: rgba(0, 210, 255, 0.12);
-  border: 1px solid rgba(0, 210, 255, 0.38);
-  color: #67e8f9;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #fde68a;
 }
 
 /* Panels */
@@ -1050,7 +1244,7 @@ a:hover {
 .progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent-red), #f97316);
+  background: linear-gradient(90deg, #b45309, #f59e0b, #fde68a);
   transition: width 0.15s ease;
 }
 
@@ -1269,9 +1463,10 @@ a:hover {
 }
 
 .ctrl-btn.active {
-  background: var(--accent-red);
-  border-color: var(--accent-red);
-  color: #fff;
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
+  border-color: var(--gold);
+  color: #070709;
+  font-weight: 800;
 }
 
 /* Orientation Toggle anchored bottom-right inside Short Drama stage */
@@ -1293,8 +1488,9 @@ a:hover {
 }
 
 .orientation-toggle-btn:hover {
-  background: var(--accent-red);
-  border-color: var(--accent-red);
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #070709;
 }
 
 /* Parental Control Lock Screen */
@@ -1302,7 +1498,7 @@ a:hover {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: radial-gradient(circle at 50% 20%, rgba(239, 68, 68, 0.16), #09090b 65%);
+  background: radial-gradient(circle at 50% 20%, rgba(245, 158, 11, 0.16), #070709 65%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1462,8 +1658,8 @@ a:hover {
 }
 
 .platform-logo-card.active {
-  border-color: var(--accent-red);
-  box-shadow: 0 0 24px rgba(239, 68, 68, 0.38);
+  border-color: var(--gold);
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.36);
 }
 
 .platform-logo-card img {
@@ -1537,6 +1733,25 @@ a:hover {
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
 </head>
 <body>
+  <div id="xtreamIntroOverlay" class="xtream-intro" aria-label="XtreamGO Intro">
+    <canvas id="xtreamIntroEmbers" class="xtream-intro-canvas" aria-hidden="true"></canvas>
+    <div class="xtream-edge-glow xtream-edge-left xtream-intro-edge" aria-hidden="true"></div>
+    <div class="xtream-edge-glow xtream-edge-right xtream-intro-edge" aria-hidden="true"></div>
+    <div class="xtream-intro-stage">
+      <div class="xtream-intro-logo-wrap">
+        <img src="assets/xtreamgo_logo.png" alt="XtreamGO" class="xtream-intro-logo" />
+        <span class="xtream-intro-sheen" aria-hidden="true"></span>
+      </div>
+      <div class="xtream-intro-rule" aria-hidden="true"></div>
+      <div class="xtream-intro-brand" aria-label="XtreamGO">
+        <span class="xtream-intro-brand-x">Xtream</span><span class="xtream-intro-brand-go">GO</span>
+      </div>
+      <div class="xtream-intro-tagline">Movies &nbsp;&bull;&nbsp; Short Dramas &nbsp;&bull;&nbsp; Live TV</div>
+    </div>
+  </div>
+  <!-- Persistent pure Golden animated side lines across the Web app -->
+  <div class="xtream-edge-glow xtream-edge-left xtream-edge-fixed" aria-hidden="true"></div>
+  <div class="xtream-edge-glow xtream-edge-right xtream-edge-fixed" aria-hidden="true"></div>
   <!-- Parental Control Reopen Lock Screen -->
   <div id="parentalLockScreen" class="lock-screen hidden" role="dialog" aria-modal="true" aria-labelledby="lockHeading">
     <div class="lock-card">
@@ -1563,10 +1778,8 @@ a:hover {
   <header class="navbar">
     <div class="nav-inner">
       <div class="brand-group" id="brandHomeBtn" role="button" tabindex="0" aria-label="XtreamGO Home">
-        <div class="brand-badge">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M8 5.14v14l11-7-11-7z"></path>
-          </svg>
+        <div class="brand-badge brand-badge-logo">
+          <img src="assets/xtreamgo_logo.png" alt="XtreamGO" />
         </div>
         <div>
           <div class="brand-title">Xtream<span>GO</span></div>
@@ -1690,6 +1903,7 @@ a:hover {
           <button type="submit" id="emailSubmitBtn" class="btn btn-primary" style="flex: 1;">Sign In</button>
           <button type="button" id="toggleAuthModeBtn" class="btn btn-outline">Create Account</button>
         </div>
+        <button type="button" id="forgotPasswordBtn" class="ctrl-btn" style="align-self: flex-end; font-size: 12px; color: var(--gold-light); padding: 4px 2px;">Forgot Password?</button>
       </form>
       <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
         <button id="modalGoogleBtn" class="btn btn-outline" type="button" style="width: 100%;">Continue with Google</button>
@@ -1951,6 +2165,7 @@ import {
   GoogleAuthProvider,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
@@ -1962,7 +2177,7 @@ import {
   deleteDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-// --- Inlined firebase-config.js ---
+// --- firebase-config.js (inlined) ---
 // Shared Firebase Web configuration for XtreamGO (synced with app/google-services.json & firestore.rules)
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAlDfyUdWVvVpgtim6QQ_u7FudKMPieCJg",
@@ -2012,8 +2227,7 @@ function createEl(tag, className, text) {
   return node;
 }
 
-// --- End firebase-config.js ---
-
+// --- app.js (inlined) ---
 const app = initializeApp(FIREBASE_CONFIG);
 const auth = getAuth(app);
 const db = getFirestore(app, FIRESTORE_DATABASE_ID);
@@ -2371,6 +2585,7 @@ const els = {
   authPassword: document.getElementById("authPassword"),
   emailSubmitBtn: document.getElementById("emailSubmitBtn"),
   toggleAuthModeBtn: document.getElementById("toggleAuthModeBtn"),
+  forgotPasswordBtn: document.getElementById("forgotPasswordBtn"),
   modalGoogleBtn: document.getElementById("modalGoogleBtn"),
   // Detail Modal
   detailModal: document.getElementById("detailModal"),
@@ -3202,8 +3417,6 @@ function buildLiveCard(ch) {
   card.setAttribute("aria-label", `Watch ${ch.title || ch.name} live`);
   card.onclick = () => openPlayer(ch);
 
-  card.appendChild(createEl("span", "live-dot"));
-
   const logo = createEl("div", "live-logo");
   const logoSrc = safeMediaUrl(ch.logo || ch.logoUrl);
   if (logoSrc) {
@@ -3523,6 +3736,22 @@ function renderProfileTab() {
   apkBtn.onclick = () => els.apkModal.classList.remove("hidden");
   apkRow.append(apkLabel, apkBtn);
   settingsPanel.appendChild(apkRow);
+
+  // Discreet Admin Console link only for verified admin emails (still protected by /admin.html 403 guard)
+  const adminEmails = ["kingkanxa001@gmail.com", "admin.xtreamgo@secure.com"];
+  const signedEmail = String(state.user?.email || "").trim().toLowerCase();
+  if (state.user && adminEmails.includes(signedEmail)) {
+    const adminRow = createEl("div", "settings-row");
+    const adminLabel = createEl("div", "");
+    adminLabel.append(
+      createEl("strong", "", "Admin Console"),
+      createEl("div", "card-sub", "Open secure Hindi CMS dashboard for content, Live TV & stats")
+    );
+    const adminLink = createEl("a", "btn btn-primary btn-sm", "Open Admin");
+    adminLink.href = "/admin.html";
+    adminRow.append(adminLabel, adminLink);
+    settingsPanel.appendChild(adminRow);
+  }
 
   els.contentSections.appendChild(settingsPanel);
 
@@ -4266,6 +4495,8 @@ els.toggleAuthModeBtn.onclick = () => {
 els.emailAuthForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   els.authStatus.classList.add("hidden");
+  els.authStatus.classList.remove("status-ok");
+  els.authStatus.classList.add("status-err");
   const email = els.authEmail.value.trim();
   const pass = els.authPassword.value;
   try {
@@ -4281,6 +4512,26 @@ els.emailAuthForm.addEventListener("submit", async (e) => {
     showAuthError(err.message || "Authentication failed.");
   }
 });
+
+if (els.forgotPasswordBtn) {
+  els.forgotPasswordBtn.onclick = async () => {
+    const email = (els.authEmail?.value || "").trim();
+    if (!email) {
+      showAuthError("Please enter your email address first to reset your password.");
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      els.authStatus.classList.remove("hidden", "status-err");
+      els.authStatus.classList.add("status-ok");
+      els.authStatus.textContent = `Password reset link sent to ${email}. Check your inbox.`;
+    } catch (err) {
+      els.authStatus.classList.remove("status-ok");
+      els.authStatus.classList.add("status-err");
+      showAuthError(err.message || "Unable to send password reset email.");
+    }
+  };
+}
 
 els.authActionBtn.onclick = async () => {
   if (state.user) {
@@ -4425,9 +4676,90 @@ if (headerDownloadBtn) {
   };
 }
 
+function playXtreamIntro() {
+  const overlay = document.getElementById("xtreamIntroOverlay");
+  const canvas = document.getElementById("xtreamIntroEmbers");
+  if (!overlay) return;
+
+  let finished = false;
+  let rafId = 0;
+  const startedAt = performance.now();
+  const durationMs = 3480;
+
+  const ctx = canvas && canvas.getContext ? canvas.getContext("2d") : null;
+  const embers = Array.from({ length: 20 }, (_, i) => ({
+    angle: ((i * 137.508) % 360) * (Math.PI / 180),
+    dist: 0.16 + (i % 6) * 0.085,
+    r: 1.2 + (i % 3) * 0.85,
+    phase: (i % 5) * 0.06,
+    weight: 0.45 + (i % 4) * 0.14
+  }));
+
+  const easeOut = (x) => 1 - Math.pow(Math.max(0, Math.min(1, 1 - x)), 3);
+
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (rafId) cancelAnimationFrame(rafId);
+    overlay.remove();
+  };
+
+  const frame = (now) => {
+    if (finished) return;
+    const p = Math.min(1, Math.max(0, (now - startedAt) / durationMs));
+    if (ctx && canvas) {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = overlay.clientWidth || window.innerWidth;
+      const h = overlay.clientHeight || window.innerHeight;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.5 - 26;
+      const minDim = Math.min(w, h);
+
+      // Soft breathing golden aura behind the real XtreamGO emblem
+      const glowIn = easeOut(Math.min(1, p / 0.34));
+      const rGlow = minDim * 0.44 * (0.68 + 0.32 * glowIn);
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rGlow);
+      g.addColorStop(0, `rgba(245, 158, 11, ${0.26 * glowIn})`);
+      g.addColorStop(0.4, `rgba(107, 52, 8, ${0.14 * glowIn})`);
+      g.addColorStop(1, "rgba(7, 7, 9, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rGlow, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Delicate rising golden embers
+      embers.forEach((em) => {
+        const ep = Math.max(0, Math.min(1, (p - 0.08 - em.phase) / 0.72));
+        if (ep > 0 && ep < 1) {
+          const dist = minDim * em.dist * (0.45 + 0.55 * easeOut(ep));
+          const ex = cx + Math.cos(em.angle) * dist;
+          const ey = cy + Math.sin(em.angle) * dist - ep * 18;
+          ctx.fillStyle = `rgba(253, 230, 138, ${Math.sin(ep * Math.PI) * em.weight * 0.72})`;
+          ctx.beginPath();
+          ctx.arc(ex, ey, em.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+
+    if (p >= 1) finish();
+    else rafId = requestAnimationFrame(frame);
+  };
+
+  rafId = requestAnimationFrame(frame);
+}
+
 // =========================================================================
 // Boot
 // =========================================================================
+playXtreamIntro();
 updateNetworkUi();
 checkParentalLockOnOpen();
 renderInstallGuide("mobile");

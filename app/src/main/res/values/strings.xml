@@ -13,4 +13,5 @@
     <string name="parental_lock_hide_password">Hide password</string>
     <string name="player_switch_to_landscape">Switch to Landscape</string>
     <string name="player_switch_to_portrait">Switch to Portrait</string>
+    <string name="intro_logo_desc">XtreamGO logo</string>
 </resources>

@@ -87,6 +87,10 @@ import com.example.ui.theme.XtreamTextMuted
 import com.example.ui.theme.XtreamTextPrimary
 import com.example.ui.theme.XtreamTextSecondary
 
+private val HomeAccentBrush = Brush.verticalGradient(colors = listOf(XtreamGoldLight, XtreamAmber))
+private val PosterFallbackBrush = Brush.verticalGradient(colors = listOf(XtreamSurfaceElevated, XtreamSurfaceCard))
+private val PosterBottomScrimBrush = Brush.verticalGradient(colors = listOf(Color.Transparent, Color(0xCC07080C)))
+
 data class HomeViewAllPayload(
     val title: String,
     val items: List<MediaItem>,
@@ -138,7 +142,8 @@ fun HomePosterCarouselSection(
         ) {
             itemsIndexed(
                 items = cleanItems,
-                key = { idx, item -> "poster_${sectionKey}_${item.id}_$idx" }
+                key = { idx, item -> "poster_${sectionKey}_${item.id}_$idx" },
+                contentType = { _, _ -> "poster_card" }
             ) { _, item ->
                 HomeVerticalPosterCard(
                     item = item,
@@ -196,7 +201,8 @@ fun HomeUpcomingLandscapeCarouselSection(
         ) {
             itemsIndexed(
                 items = cleanItems,
-                key = { idx, item -> "upcoming_${sectionKey}_${item.id}_$idx" }
+                key = { idx, item -> "upcoming_${sectionKey}_${item.id}_$idx" },
+                contentType = { _, _ -> "landscape_card" }
             ) { _, item ->
                 HomeUpcomingLandscapeCard(
                     item = item,
@@ -231,11 +237,7 @@ private fun HomeSectionHeaderRow(
                     .width(4.dp)
                     .height(18.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(XtreamGoldLight, XtreamAmber)
-                        )
-                    )
+                    .background(HomeAccentBrush)
             )
             Text(
                 text = title,
@@ -287,23 +289,12 @@ private fun HomeVerticalPosterCard(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
 
-    val cardScale by animateFloatAsState(
-        targetValue = when {
-            isPressed -> 0.96f
-            isHovered -> 1.03f
-            else -> 1f
-        },
-        animationSpec = tween(durationMillis = 140),
-        label = "poster_card_scale"
-    )
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            isPressed || isHovered -> XtreamAmber.copy(alpha = 0.85f)
-            else -> XtreamBorder
-        },
-        animationSpec = tween(durationMillis = 140),
-        label = "poster_card_border"
-    )
+    val cardScale = when {
+        isPressed -> 0.96f
+        isHovered -> 1.02f
+        else -> 1f
+    }
+    val borderColor = if (isPressed || isHovered) XtreamAmber.copy(alpha = 0.85f) else XtreamBorder
 
     Column(
         modifier = Modifier
@@ -325,11 +316,7 @@ private fun HomeVerticalPosterCard(
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(14.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(XtreamSurfaceElevated, XtreamSurfaceCard)
-                    )
-                )
+                .background(PosterFallbackBrush)
                 .border(0.9.dp, borderColor, RoundedCornerShape(14.dp))
         ) {
             val posterData = item.posterUrl.ifBlank { item.backdropUrl }
@@ -368,11 +355,7 @@ private fun HomeVerticalPosterCard(
                     .fillMaxWidth()
                     .height(54.dp)
                     .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color(0xCC07080C))
-                        )
-                    )
+                    .background(PosterBottomScrimBrush)
             )
 
             // Top-Start Verified V Badge
@@ -402,8 +385,12 @@ private fun HomeVerticalPosterCard(
                         modifier = Modifier.size(10.dp)
                     )
                     Spacer(modifier = Modifier.width(2.dp))
+                    val ratingText = remember(item.rating) {
+                        val tenths = kotlin.math.round(item.rating * 10.0).toInt()
+                        "${tenths / 10}.${kotlin.math.abs(tenths % 10)}"
+                    }
                     Text(
-                        text = String.format("%.1f", item.rating),
+                        text = ratingText,
                         color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold

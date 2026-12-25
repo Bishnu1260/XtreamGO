@@ -212,8 +212,21 @@ class CleanHeroPosterTransformation(
     override val cacheKey: String = "full_hero_focal_${posterKey}_textless_$isTextlessPoster"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
+        val cached = focalPointCache[posterKey]
+        if (cached != null) {
+            onFocalPointDetected(cached)
+            return input
+        }
         val focal = HeroPosterFraming.detectFocalPoint(input)
+        if (focalPointCache.size >= 48) {
+            focalPointCache.clear()
+        }
+        focalPointCache[posterKey] = focal
         onFocalPointDetected(focal)
         return input
+    }
+
+    companion object {
+        private val focalPointCache = java.util.concurrent.ConcurrentHashMap<String, PosterFocalPoint>()
     }
 }

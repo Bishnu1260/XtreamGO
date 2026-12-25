@@ -161,6 +161,8 @@ class FirestoreRepository(
                 database.collection("users").document(uid).set(newProfile).await()
                 newProfile
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Log.e("FirestoreRepo", "Error getting user profile", e)
             null

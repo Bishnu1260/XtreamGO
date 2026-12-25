@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +31,15 @@ import com.example.data.model.MediaItem
 import com.example.ui.theme.XtreamAmber
 import com.example.util.MediaUrlResolver
 import java.util.Locale
+
+private val ChannelBadgeBgBrush = Brush.linearGradient(
+    colors = listOf(Color(0xFF18181E), Color(0xFF08080A))
+)
+private val ChannelBadgeShapeCompact = RoundedCornerShape(10.dp)
+private val ChannelBadgeShapeRegular = RoundedCornerShape(12.dp)
+private val ChannelBorderLoaded = Color(0x52D4AF37)
+private val ChannelBorderIdle = Color(0x28D4AF37)
+private val ChannelLogoBackdrop = Color.White.copy(alpha = 0.94f)
 
 /**
  * Renders the channel `tvg-logo` / poster image for a Live TV channel, supporting
@@ -65,14 +73,13 @@ fun LiveChannelLogoBadge(
     var remoteLogoLoaded by remember(cleanLogoUrl) { mutableStateOf(false) }
     var remoteLogoFailed by remember(cleanLogoUrl) { mutableStateOf(false) }
 
-    val cardShape = RoundedCornerShape(if (compact) 10.dp else 12.dp)
-    val bgBrush = Brush.linearGradient(colors = listOf(Color(0xFF18181E), Color(0xFF08080A)))
-    val borderColor = if (remoteLogoLoaded) Color(0x52D4AF37) else Color(0x28D4AF37)
+    val cardShape = if (compact) ChannelBadgeShapeCompact else ChannelBadgeShapeRegular
+    val borderColor = if (remoteLogoLoaded) ChannelBorderLoaded else ChannelBorderIdle
 
     Box(
         modifier = modifier
             .clip(cardShape)
-            .background(bgBrush)
+            .background(ChannelBadgeBgBrush)
             .border(
                 width = if (compact) 1.dp else 1.2.dp,
                 color = borderColor,
@@ -83,10 +90,11 @@ fun LiveChannelLogoBadge(
     ) {
         if (cleanLogoUrl.isNotBlank() && !remoteLogoFailed) {
             if (!remoteLogoLoaded) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(if (compact) 14.dp else 18.dp),
-                    color = XtreamAmber.copy(alpha = 0.65f),
-                    strokeWidth = 1.6.dp
+                Icon(
+                    imageVector = Icons.Default.LiveTv,
+                    contentDescription = null,
+                    tint = XtreamAmber.copy(alpha = 0.42f),
+                    modifier = Modifier.size(if (compact) 16.dp else 20.dp)
                 )
             }
             val logoRequest = remember(context, cleanLogoUrl) {
@@ -123,7 +131,7 @@ fun LiveChannelLogoBadge(
                     .then(
                         if (remoteLogoLoaded) {
                             Modifier
-                                .background(Color.White.copy(alpha = 0.94f))
+                                .background(ChannelLogoBackdrop)
                                 .padding(if (compact) 3.dp else 5.dp)
                         } else {
                             Modifier.alpha(0f)

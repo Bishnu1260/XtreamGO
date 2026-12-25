@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XtreamGO एडमिन पैनल (भारत)</title>
+  <meta name="description" content="XtreamGO कंटेंट, स्ट्रीमिंग लिंक, लाइव टीवी और उपयोग आँकड़े प्रबंधन पैनल।" />
+  <meta property="og:title" content="XtreamGO एडमिन पैनल" />
+  <meta property="og:locale" content="hi_IN" />
+  <meta name="theme-color" content="#070709" />
+  <link rel="icon" type="image/png" href="assets/xtreamgo_logo.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="xtream-edge-glow xtream-edge-left xtream-edge-fixed" aria-hidden="true"></div>
+  <div class="xtream-edge-glow xtream-edge-right xtream-edge-fixed" aria-hidden="true"></div>
+  <header class="navbar">
+    <div class="nav-inner">
+      <div class="brand-group">
+        <div class="brand-badge brand-badge-logo">
+          <img src="assets/xtreamgo_logo.png" alt="XtreamGO" />
+        </div>
+        <div>
+          <div class="brand-title">Xtream<span>GO</span> एडमिन</div>
+          <div class="brand-sub">कंटेंट, लाइव टीवी और आँकड़े (भारत)</div>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <a href="/" class="btn btn-outline btn-sm">ऐप खोलें</a>
+        <span id="adminUserBadge" class="chip hidden"></span>
+        <button id="adminAuthBtn" class="btn btn-gold btn-sm">एडमिन साइन इन</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Direct Xtream Database Links Card -->
+    <section class="panel">
+      <div class="section-header" style="margin-bottom: 10px;">
+        <div class="section-title-wrap">
+          <span class="section-accent"></span>
+          <h2 class="section-heading">Xtream Cloud Database Links</h2>
+        </div>
+        <span class="chip">Database ID: ai-studio-android-xtreamgo-ef2d4b08-7dcf-4bf0-bcc6-57605d942ff3</span>
+      </div>
+      <div class="db-links-grid">
+        <div class="db-link-card">
+          <strong style="color: var(--gold);">Cloud Firestore (Movies, Dramas, Live TV)</strong>
+          <p style="font-size: 12px; color: var(--text-secondary);">Stores <code>/catalog</code>, <code>/channels</code>, <code>/categories</code>, and <code>/app_config/banner</code> in real time.</p>
+          <a id="firestoreConsoleLink" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Open Firestore Database</a>
+        </div>
+        <div class="db-link-card">
+          <strong style="color: var(--gold);">Firebase Storage (Posters &amp; Media Bucket)</strong>
+          <p style="font-size: 12px; color: var(--text-secondary);">Cloud bucket <code>gen-lang-client-0998109348.firebasestorage.app</code> for posters, logos, and assets.</p>
+          <a id="storageConsoleLink" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Open Storage Bucket</a>
+        </div>
+        <div class="db-link-card">
+          <strong style="color: var(--gold);">Firebase Authentication</strong>
+          <p style="font-size: 12px; color: var(--text-secondary);">Manage registered viewers and verified admin accounts.</p>
+          <a id="authConsoleLink" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Open Users Console</a>
+        </div>
+      </div>
+    </section>
+
+    <div id="adminStatusBanner" class="status-banner hidden"></div>
+
+    <!-- Admin Login Panel -->
+    <section id="adminLoginPanel" class="panel">
+      <h2 style="margin-bottom: 8px;">XtreamGO एडमिन साइन इन</h2>
+      <p style="color: var(--text-secondary); margin-bottom: 14px; font-size: 14px;">
+        केवल अधिकृत एडमिन ईमेल (<code>kingkanxa001@gmail.com</code>) सुरक्षित प्रमाणीकरण के बाद ही फ़िल्म, ड्रामा, स्ट्रीमिंग लिंक, लाइव टीवी और उपयोग आँकड़े प्रबंधित कर सकता है।
+      </p>
+      <form id="adminLoginForm" class="form-grid" style="align-items: end;">
+        <div class="field">
+          <label for="adminEmail">एडमिन ईमेल</label>
+          <input id="adminEmail" class="input" type="email" placeholder="kingkanxa001@gmail.com" required />
+        </div>
+        <div class="field">
+          <label for="adminPassword">पासवर्ड</label>
+          <input id="adminPassword" class="input" type="password" placeholder="पासवर्ड दर्ज करें" required />
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button type="submit" class="btn btn-gold">साइन इन करें</button>
+          <button type="button" id="adminGoogleBtn" class="btn btn-outline">Google से साइन इन</button>
+          <button type="button" id="adminForgotBtn" class="btn btn-outline">पासवर्ड भूल गए?</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Strict 403 Guard for non-admin accounts -->
+    <section id="adminForbiddenPanel" class="panel hidden" role="alert">
+      <h2 style="color: #ef4444; margin-bottom: 8px;">403 • अनुमति नहीं है</h2>
+      <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 14px;">
+        आपके खाते को XtreamGO एडमिन पैनल देखने की अनुमति नहीं है। कृपया अधिकृत एडमिन खाते (<code>kingkanxa001@gmail.com</code>) से साइन इन करें।
+      </p>
+      <button type="button" id="adminForbiddenSignOutBtn" class="btn btn-outline btn-sm">साइन आउट करें</button>
+    </section>
+
+    <!-- Admin Workspace -->
+    <div id="adminWorkspace" class="hidden">
+      <div class="nav-links" id="adminSubTabs" style="margin-bottom: 18px;">
+        <button class="nav-pill active" data-pane="VOD">फ़िल्में व शॉर्ट ड्रामा</button>
+        <button class="nav-pill" data-pane="LIVE">लाइव टीवी चैनल</button>
+        <button class="nav-pill" data-pane="CATEGORIES">श्रेणियाँ व बैनर</button>
+        <button class="nav-pill" data-pane="STATS">उपयोग आँकड़े व डाउनलोड</button>
+      </div>
+
+      <!-- Usage Statistics & Downloads Pane -->
+      <section id="paneSTATS" class="hidden">
+        <div class="panel">
+          <h3 style="margin-bottom: 12px;">ऐप उपयोग आँकड़े (भारत)</h3>
+          <div id="adminStatsGrid" class="form-grid"></div>
+        </div>
+      </section>
+
+      <!-- VOD Pane -->
+      <section id="paneVOD">
+        <div class="panel">
+          <h3 id="vodFormTitle" style="margin-bottom: 14px;">Add Movie or Short Drama</h3>
+          <form id="vodForm" style="display: flex; flex-direction: column; gap: 14px;">
+            <input type="hidden" id="vodId" />
+            <div class="form-grid">
+              <div class="field">
+                <label for="vodTitle">Title *</label>
+                <input id="vodTitle" class="input" required maxlength="200" placeholder="Enter movie or short drama title" />
+              </div>
+              <div class="field">
+                <label for="vodType">Content Type</label>
+                <select id="vodType">
+                  <option value="MOVIE">Movie</option>
+                  <option value="SHORT_DRAMA">Short Drama</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="vodSourceType">Source Type</label>
+                <select id="vodSourceType">
+                  <option value="DIRECT_URL">Direct Stream URL (.m3u8 / .mp4)</option>
+                  <option value="WEB_EMBED">Website / Web Embed URL</option>
+                  <option value="EXTERNAL_APP">External App / Deep Link</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="vodVideoUrl">Stream / Embed / Deep Link URL *</label>
+                <input id="vodVideoUrl" class="input" required maxlength="2048" placeholder="https://cdn.example.com/movie.m3u8" />
+              </div>
+              <div class="field">
+                <label for="vodPosterUrl">Poster URL</label>
+                <input id="vodPosterUrl" class="input" maxlength="2048" placeholder="https://image.tmdb.org/..." />
+              </div>
+              <div class="field">
+                <label for="vodBackdropUrl">Backdrop URL</label>
+                <input id="vodBackdropUrl" class="input" maxlength="2048" placeholder="https://image.tmdb.org/..." />
+              </div>
+              <div class="field">
+                <label for="vodDuration">Duration / Runtime</label>
+                <input id="vodDuration" class="input" maxlength="60" placeholder="2h 14m" />
+              </div>
+              <div class="field">
+                <label for="vodYear">Year / Release Date</label>
+                <input id="vodYear" class="input" maxlength="20" placeholder="2026" />
+              </div>
+              <div class="field">
+                <label for="vodRating">Rating (0 - 10)</label>
+                <input id="vodRating" class="input" type="number" step="0.1" min="0" max="10" value="8.5" />
+              </div>
+              <div class="field">
+                <label for="vodDirector">Director</label>
+                <input id="vodDirector" class="input" maxlength="240" placeholder="Director name" />
+              </div>
+              <div class="field">
+                <label for="vodCast">Starring Cast (comma-separated)</label>
+                <input id="vodCast" class="input" placeholder="Actor 1, Actor 2" />
+              </div>
+              <div class="field">
+                <label for="vodGenres">Genres (comma-separated)</label>
+                <input id="vodGenres" class="input" placeholder="Action, Drama, Thriller" />
+              </div>
+              <div class="field">
+                <label for="vodExternalPkg">External App Package (optional)</label>
+                <input id="vodExternalPkg" class="input" maxlength="200" placeholder="com.example.player" />
+              </div>
+              <div class="field">
+                <label for="vodFallbackUrl">Web Fallback URL (optional)</label>
+                <input id="vodFallbackUrl" class="input" maxlength="2048" placeholder="https://..." />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Assign Dynamic Categories</label>
+              <div id="vodCategoryChecks" class="checkbox-row"></div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label class="check-chip" style="width: fit-content;">
+                  <input type="checkbox" id="vodPinned" />
+                  Pin to Home Screen
+                </label>
+              </div>
+              <div class="field">
+                <label for="vodPinSection">Pin Section</label>
+                <select id="vodPinSection">
+                  <option value="HERO">Top Hero Banner</option>
+                  <option value="SPOTLIGHT">Pinned Spotlight Row</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="vodPinOrder">Pin Order (1 = First)</label>
+                <input id="vodPinOrder" class="input" type="number" min="1" max="1000" value="1" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="vodSynopsis">Synopsis</label>
+              <textarea id="vodSynopsis" rows="3" maxlength="2000" placeholder="Storyline or description..."></textarea>
+            </div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button type="submit" class="btn btn-gold">Save to Cloud Database</button>
+              <button type="button" id="vodResetBtn" class="btn btn-outline">Clear Form</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h3 style="margin-bottom: 12px;">Catalog Records (<span id="vodCount">0</span>)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Type</th>
+                  <th>Pin</th>
+                  <th>Source</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="vodTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live TV Pane -->
+      <section id="paneLIVE" class="hidden">
+        <div class="panel">
+          <h3 id="liveFormTitle" style="margin-bottom: 14px;">Add Live TV Channel</h3>
+          <form id="liveForm" style="display: flex; flex-direction: column; gap: 14px;">
+            <input type="hidden" id="liveId" />
+            <div class="form-grid">
+              <div class="field">
+                <label for="liveName">Channel Name *</label>
+                <input id="liveName" class="input" required maxlength="200" placeholder="Sports HD Live" />
+              </div>
+              <div class="field">
+                <label for="liveStreamUrl">Stream URL (.m3u8 / .mp4) *</label>
+                <input id="liveStreamUrl" class="input" required maxlength="2048" placeholder="https://stream.example.com/live.m3u8" />
+              </div>
+              <div class="field">
+                <label for="liveCountry">Country Code *</label>
+                <input id="liveCountry" class="input" required maxlength="20" value="US" placeholder="US / IN / UK / NP" />
+              </div>
+              <div class="field">
+                <label for="liveCategory">Category</label>
+                <input id="liveCategory" class="input" maxlength="60" value="Entertainment" placeholder="News, Sports, Movies" />
+              </div>
+              <div class="field">
+                <label for="liveLogo">Logo URL</label>
+                <input id="liveLogo" class="input" maxlength="2048" placeholder="https://..." />
+              </div>
+              <div class="field">
+                <label for="liveCurrentShow">Current Program</label>
+                <input id="liveCurrentShow" class="input" maxlength="180" placeholder="Live Broadcast" />
+              </div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button type="submit" class="btn btn-gold">Save Channel</button>
+              <button type="button" id="liveResetBtn" class="btn btn-outline">Clear</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h3 style="margin-bottom: 12px;">Live TV Channels (<span id="liveCount">0</span>)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Channel</th>
+                  <th>Country</th>
+                  <th>Category</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="liveTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Categories & Banner Pane -->
+      <section id="paneCATEGORIES" class="hidden">
+        <div class="panel">
+          <h3 style="margin-bottom: 14px;">Manage Dynamic Categories</h3>
+          <form id="catForm" class="form-grid" style="align-items: end; margin-bottom: 18px;">
+            <div class="field">
+              <label for="catName">Category Name *</label>
+              <input id="catName" class="input" required maxlength="60" placeholder="e.g. Action Hits" />
+            </div>
+            <div class="field">
+              <label for="catScope">Scope</label>
+              <select id="catScope">
+                <option value="ALL">All</option>
+                <option value="MOVIE">Movies</option>
+                <option value="SHORT_DRAMA">Short Dramas</option>
+                <option value="LIVE_TV">Live TV</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="catOrder">Sort Order</label>
+              <input id="catOrder" class="input" type="number" min="0" max="10000" value="1" />
+            </div>
+            <button type="submit" class="btn btn-gold">Add Category</button>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Scope</th>
+                  <th>Order</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="catTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3 style="margin-bottom: 14px;">Home Announcement Banner</h3>
+          <form id="bannerForm" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="form-grid">
+              <div class="field">
+                <label for="bannerTitle">Banner Title</label>
+                <input id="bannerTitle" class="input" maxlength="120" placeholder="Weekend Premiere Notice" />
+              </div>
+              <div class="field">
+                <label class="check-chip" style="margin-top: 22px; width: fit-content;">
+                  <input type="checkbox" id="bannerActive" />
+                  Banner Visible on Home
+                </label>
+              </div>
+            </div>
+            <div class="field">
+              <label for="bannerMessage">Announcement Message</label>
+              <textarea id="bannerMessage" rows="2" maxlength="500" placeholder="Fresh 4K movies and short dramas just dropped!"></textarea>
+            </div>
+            <button type="submit" class="btn btn-gold" style="width: fit-content;">Publish Banner</button>
+          </form>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="/admin-app.js"></script>
+</body>
+</html>

@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,7 @@ import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.ParentalLockScreen
 import com.example.ui.components.XtreamBottomBar
 import com.example.ui.components.XtreamGoldEdgeGlowOverlay
+import com.example.ui.components.XtreamIntroOverlay
 import com.example.ui.detail.ContentDetailScreen
 import com.example.ui.downloads.DownloadsScreen
 import com.example.ui.favorites.FavoritesScreen
@@ -66,7 +68,6 @@ import com.example.ui.player.XtreamPlaybackManager
 import com.example.ui.player.rememberIsInPipMode
 import com.example.ui.profile.ProfileScreen
 import com.example.ui.search.SearchScreen
-import com.example.ui.splash.XtreamSplashScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.XtreamAmber
 import com.example.ui.theme.XtreamBlack
@@ -142,35 +143,25 @@ class MainActivity : FragmentActivity() {
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 val isAuthenticated by viewModel.isAuthenticated.collectAsState()
                 val isParentalLockRequired by viewModel.isParentalLockRequired.collectAsState()
-                var initialAuthState by rememberSaveable { mutableStateOf(isAuthenticated) }
-                LaunchedEffect(isAuthenticated) {
-                    if (!initialAuthState && isAuthenticated && showSplash) {
-                        showSplash = false
-                    }
-                }
                 val currentScreen by viewModel.currentScreen.collectAsState()
                 val inPipMode = rememberIsInPipMode()
                 val isPlayerActive = !showSplash && isAuthenticated && !isParentalLockRequired && currentScreen == Screen.PLAYER
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    Crossfade(
-                        targetState = showSplash,
-                        animationSpec = tween(500),
-                        label = "splash_to_app_transition"
-                    ) { isSplash ->
-                        if (isSplash) {
-                            XtreamSplashScreen(
-                                onSplashFinished = { showSplash = false }
-                            )
-                        } else {
-                            MainAppContent(viewModel = viewModel)
-                        }
-                    }
+                    // Always pre-mount the app underneath the intro so Home/Auth loads & decodes
+                    // during the 3.45s intro and appears INSTANTLY with zero black screen!
+                    MainAppContent(viewModel = viewModel)
 
-                    if (!inPipMode && !isPlayerActive) {
+                    if (!showSplash && !inPipMode && !isPlayerActive) {
                         XtreamGoldEdgeGlowOverlay(
                             subtleMode = false,
                             modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    if (showSplash) {
+                        XtreamIntroOverlay(
+                            onFinished = { showSplash = false }
                         )
                     }
                 }
@@ -199,38 +190,56 @@ fun MainAppContent(viewModel: MainViewModel) {
         PlayerGestureHelper.applyWindowBrightness(activity, 1.0f)
     }
 
-    val playbackManager = remember(context.applicationContext) {
-        XtreamPlaybackManager(context.applicationContext)
+    // Lazily create XtreamPlaybackManager ONLY when the user actually opens the player or plays media
+    // so cold app launch avoids initializing ExoPlayer, MediaCodec renderers, SimpleCache, and CastContext on the main thread.
+    val isUnlockedSession = isAuthenticated && !isParentalLockRequired
+    val needsPlaybackManager = isUnlockedSession &&
+        (currentScreen == Screen.PLAYER || isMiniPlayerActive || activePlaybackMedia != null)
+
+    val playbackManagerHolder = remember(context.applicationContext) {
+        object {
+            var instance: XtreamPlaybackManager? = null
+            fun getOrCreate(): XtreamPlaybackManager {
+                return instance ?: XtreamPlaybackManager(context.applicationContext).also {
+                    instance = it
+                }
+            }
+        }
     }
-    DisposableEffect(playbackManager) {
+    val activePlaybackManager: XtreamPlaybackManager? = if (needsPlaybackManager) {
+        playbackManagerHolder.getOrCreate()
+    } else {
+        playbackManagerHolder.instance
+    }
+
+    DisposableEffect(playbackManagerHolder) {
         onDispose {
-            playbackManager.release()
+            playbackManagerHolder.instance?.release()
+            playbackManagerHolder.instance = null
         }
     }
 
-    val isUnlockedSession = isAuthenticated && !isParentalLockRequired
-
-    LaunchedEffect(isUnlockedSession, activePlaybackMedia?.id) {
+    LaunchedEffect(activePlaybackManager, isUnlockedSession, activePlaybackMedia?.id) {
         if (!isUnlockedSession || activePlaybackMedia == null) {
-            playbackManager.stopAndClear(viewModel)
+            activePlaybackManager?.stopAndClear(viewModel)
         }
     }
 
     // Background monitor ticks position, watch history, & direct live-edge catch-up even while minimized
-    LaunchedEffect(playbackManager, isUnlockedSession, activePlaybackMedia?.id) {
-        if (isUnlockedSession && activePlaybackMedia != null) {
+    LaunchedEffect(activePlaybackManager, isUnlockedSession, activePlaybackMedia?.id) {
+        if (activePlaybackManager != null && isUnlockedSession && activePlaybackMedia != null) {
             while (true) {
-                playbackManager.tickPlaybackMonitor(viewModel)
+                activePlaybackManager.tickPlaybackMonitor(viewModel)
                 delay(500L)
             }
         }
     }
 
-    val isPlaying by playbackManager.isPlaying.collectAsState()
-    val isCasting by playbackManager.castBridge.isCasting.collectAsState()
-    val isWebEmbed by playbackManager.forceWebEmbedFallback.collectAsState()
-    val videoWidth by playbackManager.videoWidth.collectAsState()
-    val videoHeight by playbackManager.videoHeight.collectAsState()
+    val isPlaying by (activePlaybackManager?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+    val isCasting by (activePlaybackManager?.castBridge?.isCasting?.collectAsState() ?: remember { mutableStateOf(false) })
+    val isWebEmbed by (activePlaybackManager?.forceWebEmbedFallback?.collectAsState() ?: remember { mutableStateOf(false) })
+    val videoWidth by (activePlaybackManager?.videoWidth?.collectAsState() ?: remember { mutableStateOf(0) })
+    val videoHeight by (activePlaybackManager?.videoHeight?.collectAsState() ?: remember { mutableStateOf(0) })
     var playerSourceRect by remember { mutableStateOf<Rect?>(null) }
 
     val activeMediaRef = activePlaybackMedia
@@ -298,16 +307,16 @@ fun MainAppContent(viewModel: MainViewModel) {
     }
 
     // PiP RemoteAction Play/Pause BroadcastReceiver
-    DisposableEffect(context, playbackManager, isAuthenticated) {
-        if (!isAuthenticated) {
+    DisposableEffect(context, activePlaybackManager, isAuthenticated) {
+        if (!isAuthenticated || activePlaybackManager == null) {
             onDispose {}
         } else {
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(ctx: Context?, intent: Intent?) {
                     if (intent?.action != PipHelper.ACTION_PIP_MEDIA_CONTROL) return
                     when (intent.getIntExtra(PipHelper.EXTRA_CONTROL_TYPE, 0)) {
-                        PipHelper.CONTROL_PLAY -> playbackManager.setPlaying(true)
-                        PipHelper.CONTROL_PAUSE -> playbackManager.setPlaying(false)
+                        PipHelper.CONTROL_PLAY -> activePlaybackManager.setPlaying(true)
+                        PipHelper.CONTROL_PAUSE -> activePlaybackManager.setPlaying(false)
                     }
                 }
             }
@@ -351,7 +360,7 @@ fun MainAppContent(viewModel: MainViewModel) {
             Screen.PLAYER -> {
                 VideoPlayerScreen(
                     viewModel = viewModel,
-                    playbackManager = playbackManager,
+                    playbackManager = playbackManagerHolder.getOrCreate(),
                     onSourceRectChanged = { rect -> playerSourceRect = rect }
                 )
             }
@@ -390,13 +399,14 @@ fun MainAppContent(viewModel: MainViewModel) {
                         }
 
                         if (!inPipMode && isMiniPlayerActive && activeMediaRef != null) {
+                            val miniManager = playbackManagerHolder.getOrCreate()
                             MiniPlayerOverlay(
                                 media = activeMediaRef,
                                 episode = activePlaybackEpisode,
-                                playbackManager = playbackManager,
+                                playbackManager = miniManager,
                                 onExpand = { viewModel.expandMiniPlayer() },
                                 onClose = {
-                                    playbackManager.stopAndClear(viewModel)
+                                    miniManager.stopAndClear(viewModel)
                                     viewModel.closeMiniPlayer()
                                 },
                                 modifier = Modifier

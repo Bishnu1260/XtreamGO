@@ -101,6 +101,12 @@ import com.example.ui.theme.XtreamTextSecondary
 import com.example.util.CleanHeroPosterTransformation
 import com.example.util.PosterFocalPoint
 
+private val HomeBackgroundBrush = Brush.verticalGradient(
+    0.0f to Color(0xFF18181E),
+    0.28f to Color(0xFF0A0A0C),
+    1.0f to XtreamBlack
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -109,7 +115,6 @@ fun HomeScreen(
 ) {
     val announcement by viewModel.mediaRepository.announcement.collectAsState()
     val userProfile by viewModel.userProfile.collectAsState()
-    val isRefreshingCatalog by viewModel.isRefreshingCatalog.collectAsState()
     val cloudSyncError by viewModel.cloudSyncError.collectAsState()
     val isOnline by viewModel.isDeviceOnline.collectAsState()
 
@@ -189,10 +194,13 @@ fun HomeScreen(
         initialFirstVisibleItemScrollOffset = initialHomeScroll.firstVisibleItemScrollOffset
     )
     LaunchedEffect(homeListState) {
-        snapshotFlow {
-            homeListState.firstVisibleItemIndex to homeListState.firstVisibleItemScrollOffset
-        }.collect { (index, offset) ->
-            viewModel.saveHomeScrollState(index, offset)
+        snapshotFlow { homeListState.isScrollInProgress }.collect { scrolling ->
+            if (!scrolling) {
+                viewModel.saveHomeScrollState(
+                    homeListState.firstVisibleItemIndex,
+                    homeListState.firstVisibleItemScrollOffset
+                )
+            }
         }
     }
     DisposableEffect(homeListState) {
@@ -339,16 +347,39 @@ fun HomeScreen(
             .distinctBy { "${it.mediaKind}_${it.tmdbId ?: it.id.hashCode()}" }
     }
 
+    val precomputedCategories = remember(
+        adminCategories,
+        allVodPool,
+        adminAddedIds
+    ) {
+        adminCategories
+            .filter { it.scope != CategoryScope.LIVE_TV }
+            .sortedBy { it.order }
+            .map { category ->
+                val tagged = allVodPool.filter { item ->
+                    val scopeMatches = when (category.scope) {
+                        CategoryScope.ALL -> true
+                        CategoryScope.MOVIE -> item.type == MediaType.MOVIE
+                        CategoryScope.SHORT_DRAMA -> item.type == MediaType.SHORT_DRAMA
+                        CategoryScope.LIVE_TV -> false
+                    }
+                    if (!scopeMatches) return@filter false
+                    val isAdminManaged = adminAddedIds.contains(item.id) || item.id.startsWith("admin_")
+                    if (isAdminManaged) {
+                        item.categories.any { it.equals(category.name, ignoreCase = true) }
+                    } else {
+                        item.categories.any { it.equals(category.name, ignoreCase = true) } ||
+                            item.genres.any { it.equals(category.name, ignoreCase = true) }
+                    }
+                }
+                category to tagged
+            }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0.0f to Color(0xFF18181E),
-                    0.28f to Color(0xFF0A0A0C),
-                    1.0f to XtreamBlack
-                )
-            )
+            .background(HomeBackgroundBrush)
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isWideScreen = maxWidth >= 600.dp
@@ -367,8 +398,9 @@ fun HomeScreen(
                 )
 
                 PullToRefreshBox(
-                    isRefreshing = isRefreshingCatalog,
-                    onRefresh = { viewModel.refreshAllCatalogsFromCloud(includeTmdb = true) },
+                    isRefreshing = false,
+                    onRefresh = { viewModel.refreshAllCatalogsFromCloud(includeTmdb = true, bypassCooldown = true) },
+                    indicator = {},
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("home_pull_refresh")
@@ -474,28 +506,8 @@ fun HomeScreen(
                         }
                     }
 
-                    adminCategories
-                        .filter { it.scope != CategoryScope.LIVE_TV }
-                        .sortedBy { it.order }
-                        .forEach { category ->
-                            val taggedItems = allVodPool.filter { item ->
-                                val scopeMatches = when (category.scope) {
-                                    CategoryScope.ALL -> true
-                                    CategoryScope.MOVIE -> item.type == MediaType.MOVIE
-                                    CategoryScope.SHORT_DRAMA -> item.type == MediaType.SHORT_DRAMA
-                                    CategoryScope.LIVE_TV -> false
-                                }
-                                if (!scopeMatches) return@filter false
-                                val isAdminManaged = adminAddedIds.contains(item.id) || item.id.startsWith("admin_")
-                                if (isAdminManaged) {
-                                    item.categories.any { it.equals(category.name, ignoreCase = true) }
-                                } else {
-                                    item.categories.any { it.equals(category.name, ignoreCase = true) } ||
-                                        item.genres.any { it.equals(category.name, ignoreCase = true) }
-                                }
-                            }
-
-                            when (category.id) {
+                    precomputedCategories.forEach { (category, taggedItems) ->
+                        when (category.id) {
                                 "builtin_trending" -> {
                                     val combined = (taggedItems + trendingMoviesList)
                                         .distinctBy { "${it.mediaKind}_${it.tmdbId ?: it.id.hashCode()}" }
@@ -761,10 +773,12 @@ private fun HeroBannerSlideContent(
             .build()
     }
 
-    val focalAlignment = BiasAlignment(
-        horizontalBias = (focalPoint.focalX * 2f - 1f).coerceIn(-1f, 1f),
-        verticalBias = (focalPoint.focalY * 2f - 1f).coerceIn(-1f, 1f)
-    )
+    val focalAlignment = remember(focalPoint) {
+        BiasAlignment(
+            horizontalBias = (focalPoint.focalX * 2f - 1f).coerceIn(-1f, 1f),
+            verticalBias = (focalPoint.focalY * 2f - 1f).coerceIn(-1f, 1f)
+        )
+    }
 
     Box(
         modifier = Modifier

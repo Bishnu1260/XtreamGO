@@ -6,6 +6,7 @@ import {
   GoogleAuthProvider,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
@@ -381,6 +382,7 @@ const els = {
   authPassword: document.getElementById("authPassword"),
   emailSubmitBtn: document.getElementById("emailSubmitBtn"),
   toggleAuthModeBtn: document.getElementById("toggleAuthModeBtn"),
+  forgotPasswordBtn: document.getElementById("forgotPasswordBtn"),
   modalGoogleBtn: document.getElementById("modalGoogleBtn"),
   // Detail Modal
   detailModal: document.getElementById("detailModal"),
@@ -1212,8 +1214,6 @@ function buildLiveCard(ch) {
   card.setAttribute("aria-label", `Watch ${ch.title || ch.name} live`);
   card.onclick = () => openPlayer(ch);
 
-  card.appendChild(createEl("span", "live-dot"));
-
   const logo = createEl("div", "live-logo");
   const logoSrc = safeMediaUrl(ch.logo || ch.logoUrl);
   if (logoSrc) {
@@ -1533,6 +1533,22 @@ function renderProfileTab() {
   apkBtn.onclick = () => els.apkModal.classList.remove("hidden");
   apkRow.append(apkLabel, apkBtn);
   settingsPanel.appendChild(apkRow);
+
+  // Discreet Admin Console link only for verified admin emails (still protected by /admin.html 403 guard)
+  const adminEmails = ["kingkanxa001@gmail.com", "admin.xtreamgo@secure.com"];
+  const signedEmail = String(state.user?.email || "").trim().toLowerCase();
+  if (state.user && adminEmails.includes(signedEmail)) {
+    const adminRow = createEl("div", "settings-row");
+    const adminLabel = createEl("div", "");
+    adminLabel.append(
+      createEl("strong", "", "Admin Console"),
+      createEl("div", "card-sub", "Open secure Hindi CMS dashboard for content, Live TV & stats")
+    );
+    const adminLink = createEl("a", "btn btn-primary btn-sm", "Open Admin");
+    adminLink.href = "/admin.html";
+    adminRow.append(adminLabel, adminLink);
+    settingsPanel.appendChild(adminRow);
+  }
 
   els.contentSections.appendChild(settingsPanel);
 
@@ -2276,6 +2292,8 @@ els.toggleAuthModeBtn.onclick = () => {
 els.emailAuthForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   els.authStatus.classList.add("hidden");
+  els.authStatus.classList.remove("status-ok");
+  els.authStatus.classList.add("status-err");
   const email = els.authEmail.value.trim();
   const pass = els.authPassword.value;
   try {
@@ -2291,6 +2309,26 @@ els.emailAuthForm.addEventListener("submit", async (e) => {
     showAuthError(err.message || "Authentication failed.");
   }
 });
+
+if (els.forgotPasswordBtn) {
+  els.forgotPasswordBtn.onclick = async () => {
+    const email = (els.authEmail?.value || "").trim();
+    if (!email) {
+      showAuthError("Please enter your email address first to reset your password.");
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      els.authStatus.classList.remove("hidden", "status-err");
+      els.authStatus.classList.add("status-ok");
+      els.authStatus.textContent = `Password reset link sent to ${email}. Check your inbox.`;
+    } catch (err) {
+      els.authStatus.classList.remove("status-ok");
+      els.authStatus.classList.add("status-err");
+      showAuthError(err.message || "Unable to send password reset email.");
+    }
+  };
+}
 
 els.authActionBtn.onclick = async () => {
   if (state.user) {
@@ -2435,9 +2473,90 @@ if (headerDownloadBtn) {
   };
 }
 
+function playXtreamIntro() {
+  const overlay = document.getElementById("xtreamIntroOverlay");
+  const canvas = document.getElementById("xtreamIntroEmbers");
+  if (!overlay) return;
+
+  let finished = false;
+  let rafId = 0;
+  const startedAt = performance.now();
+  const durationMs = 3480;
+
+  const ctx = canvas && canvas.getContext ? canvas.getContext("2d") : null;
+  const embers = Array.from({ length: 20 }, (_, i) => ({
+    angle: ((i * 137.508) % 360) * (Math.PI / 180),
+    dist: 0.16 + (i % 6) * 0.085,
+    r: 1.2 + (i % 3) * 0.85,
+    phase: (i % 5) * 0.06,
+    weight: 0.45 + (i % 4) * 0.14
+  }));
+
+  const easeOut = (x) => 1 - Math.pow(Math.max(0, Math.min(1, 1 - x)), 3);
+
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (rafId) cancelAnimationFrame(rafId);
+    overlay.remove();
+  };
+
+  const frame = (now) => {
+    if (finished) return;
+    const p = Math.min(1, Math.max(0, (now - startedAt) / durationMs));
+    if (ctx && canvas) {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = overlay.clientWidth || window.innerWidth;
+      const h = overlay.clientHeight || window.innerHeight;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.5 - 26;
+      const minDim = Math.min(w, h);
+
+      // Soft breathing golden aura behind the real XtreamGO emblem
+      const glowIn = easeOut(Math.min(1, p / 0.34));
+      const rGlow = minDim * 0.44 * (0.68 + 0.32 * glowIn);
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rGlow);
+      g.addColorStop(0, `rgba(245, 158, 11, ${0.26 * glowIn})`);
+      g.addColorStop(0.4, `rgba(107, 52, 8, ${0.14 * glowIn})`);
+      g.addColorStop(1, "rgba(7, 7, 9, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rGlow, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Delicate rising golden embers
+      embers.forEach((em) => {
+        const ep = Math.max(0, Math.min(1, (p - 0.08 - em.phase) / 0.72));
+        if (ep > 0 && ep < 1) {
+          const dist = minDim * em.dist * (0.45 + 0.55 * easeOut(ep));
+          const ex = cx + Math.cos(em.angle) * dist;
+          const ey = cy + Math.sin(em.angle) * dist - ep * 18;
+          ctx.fillStyle = `rgba(253, 230, 138, ${Math.sin(ep * Math.PI) * em.weight * 0.72})`;
+          ctx.beginPath();
+          ctx.arc(ex, ey, em.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+
+    if (p >= 1) finish();
+    else rafId = requestAnimationFrame(frame);
+  };
+
+  rafId = requestAnimationFrame(frame);
+}
+
 // =========================================================================
 // Boot
 // =========================================================================
+playXtreamIntro();
 updateNetworkUi();
 checkParentalLockOnOpen();
 renderInstallGuide("mobile");

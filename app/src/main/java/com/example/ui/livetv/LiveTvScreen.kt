@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,9 +22,11 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -192,28 +195,29 @@ fun LiveTvScreen(
     }
 
     val initialScroll = remember { viewModel.liveTvScrollState }
-    val listState = rememberLazyListState(
+    val gridState = rememberLazyGridState(
         initialFirstVisibleItemIndex = initialScroll.firstVisibleItemIndex,
         initialFirstVisibleItemScrollOffset = initialScroll.firstVisibleItemScrollOffset
     )
     val hasFilteredChannels by rememberUpdatedState(filteredChannels.isNotEmpty())
 
-    LaunchedEffect(listState) {
-        snapshotFlow {
-            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-        }.collect { (index, offset) ->
-            if (hasFilteredChannels) {
-                viewModel.saveLiveTvScrollState(index, offset)
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.isScrollInProgress }.collect { scrolling ->
+            if (!scrolling && hasFilteredChannels) {
+                viewModel.saveLiveTvScrollState(
+                    gridState.firstVisibleItemIndex,
+                    gridState.firstVisibleItemScrollOffset
+                )
             }
         }
     }
 
-    DisposableEffect(listState) {
+    DisposableEffect(gridState) {
         onDispose {
             if (hasFilteredChannels) {
                 viewModel.saveLiveTvScrollState(
-                    listState.firstVisibleItemIndex,
-                    listState.firstVisibleItemScrollOffset
+                    gridState.firstVisibleItemIndex,
+                    gridState.firstVisibleItemScrollOffset
                 )
             }
         }
@@ -254,7 +258,7 @@ fun LiveTvScreen(
                     )
                 }
                 Text(
-                    text = "${filteredChannels.size} of ${allChannels.size} Channels • India, Nepal & World Sports",
+                    text = "${filteredChannels.size} of ${allChannels.size} Channels",
                     style = MaterialTheme.typography.bodySmall,
                     color = XtreamTextMuted,
                     maxLines = 1,
@@ -330,15 +334,17 @@ fun LiveTvScreen(
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val dynamicLiveNames = adminCategories
-                .filter {
-                    it.scope == CategoryScope.LIVE_TV ||
-                        (it.scope == CategoryScope.ALL && !it.id.startsWith("builtin_"))
-                }
-                .sortedBy { it.order }
-                .map { it.name.trim() }
-                .filter { it.isNotEmpty() }
-            val categories = (listOf("ALL") + dynamicLiveNames).distinctBy { it.lowercase() }
+            val categories = remember(adminCategories) {
+                val dynamicLiveNames = adminCategories
+                    .filter {
+                        it.scope == CategoryScope.LIVE_TV ||
+                            (it.scope == CategoryScope.ALL && !it.id.startsWith("builtin_"))
+                    }
+                    .sortedBy { it.order }
+                    .map { it.name.trim() }
+                    .filter { it.isNotEmpty() }
+                (listOf("ALL") + dynamicLiveNames).distinctBy { it.lowercase() }
+            }
 
             categories.forEach { cat ->
                 val isSelected = categoryFilter == cat
@@ -367,158 +373,141 @@ fun LiveTvScreen(
             }
         }
 
-        // Live Channels List (persists scroll position across player/detail/tab exits)
+        // Live Channels Square Grid (pure vertical scroll, logo + name only)
         PullToRefreshBox(
-            isRefreshing = isIptvLoading || isRefreshingCatalog,
+            isRefreshing = false,
             onRefresh = { viewModel.refreshLiveTvChannels() },
+            indicator = {},
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("live_tv_pull_refresh")
         ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("live_tv_lazy_column"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp, top = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            val activeCloudError = cloudSyncError
-            if (isOnline && !activeCloudError.isNullOrBlank()) {
-                item(key = "live_tv_cloud_sync_error_item") {
-                    TmdbErrorBannerCard(
-                        title = "Live TV Cloud Sync Issue",
-                        message = activeCloudError,
-                        onRetry = { viewModel.retryCloudSync() },
-                        cardTag = "live_tv_cloud_sync_error_banner",
-                        retryTag = "live_tv_cloud_sync_retry_button"
-                    )
-                }
-            }
-            when {
-                allChannels.isEmpty() -> {
-                    item(key = "live_tv_empty_offline") {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp)
-                                .testTag("live_tv_empty_state"),
-                            color = XtreamSurfaceCard,
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, XtreamBorder)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(28.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Tv,
-                                    contentDescription = "No channels available",
-                                    tint = XtreamAmber,
-                                    modifier = Modifier.size(48.dp)
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Text(
-                                    text = "No Live Channels Available",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = XtreamTextPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = if (isOnline) {
-                                        "Live TV broadcasts and Admin channels will appear here automatically."
-                                    } else {
-                                        "Offline mode active. Admin or cached channels will display here automatically."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = XtreamTextMuted,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
-                }
-
-                filteredChannels.isEmpty() -> {
-                    item(key = "live_tv_no_matches") {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp),
-                            color = XtreamSurfaceCard,
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, XtreamBorder)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(28.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Tv,
-                                    contentDescription = null,
-                                    tint = XtreamTextMuted,
-                                    modifier = Modifier.size(48.dp)
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Text(
-                                    text = if (searchQuery.isNotBlank()) {
-                                        "No channels match \"$searchQuery\""
-                                    } else {
-                                        "No channels match the selected filters"
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = XtreamTextPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "Try a different search keyword or select another genre chip above.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = XtreamTextMuted,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
-                }
-
-                else -> {
-                    val uniqueChannels = filteredChannels.distinctBy { it.id }
-                    itemsIndexed(
-                        uniqueChannels,
-                        key = { _, channel -> "livetv_${channel.id}" }
-                    ) { _, channel ->
-                        val isSaved = roomWatchlist.any { it.id == channel.id } || viewModel.isFavorite(channel.id)
-                        val isBackendSynced = remoteChannelIds.contains(channel.id)
-                        LiveChannelCard(
-                            channel = channel,
-                            isSaved = isSaved,
-                            isBackendSyncing = false,
-                            isBackendSynced = isBackendSynced,
-                            onBookmarkClick = { viewModel.toggleFavorite(channel) },
-                            onRateClick = {
-                                selectedStars = (channel.rating / 2.0).toInt().coerceIn(1, 5)
-                                ratingTargetChannel = channel
-                            },
-                            onWatchClick = { viewModel.openPlayer(channel) },
-                            onInfoClick = { viewModel.openDetail(channel) },
-                            onLogoLoadFailed = { failedId ->
-                                if (failedId.startsWith("iptv_")) {
-                                    viewModel.mediaRepository.markChannelLogoFailed(failedId)
-                                }
-                            }
+            val uniqueChannels = remember(filteredChannels) { filteredChannels.distinctBy { it.id } }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 104.dp),
+                state = gridState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("live_tv_lazy_column"),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp, top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val activeCloudError = cloudSyncError
+                if (isOnline && !activeCloudError.isNullOrBlank()) {
+                    item(
+                        key = "live_tv_cloud_sync_error_item",
+                        span = { GridItemSpan(maxLineSpan) }
+                    ) {
+                        TmdbErrorBannerCard(
+                            title = "Live TV Cloud Sync Issue",
+                            message = activeCloudError,
+                            onRetry = { viewModel.retryCloudSync() },
+                            cardTag = "live_tv_cloud_sync_error_banner",
+                            retryTag = "live_tv_cloud_sync_retry_button"
                         )
                     }
                 }
+                when {
+                    allChannels.isEmpty() -> {
+                        item(
+                            key = "live_tv_empty_offline",
+                            span = { GridItemSpan(maxLineSpan) }
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp)
+                                    .testTag("live_tv_empty_state"),
+                                color = XtreamSurfaceCard,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, XtreamBorder)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tv,
+                                        contentDescription = "No channels available",
+                                        tint = XtreamAmber,
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Text(
+                                        text = "No Live Channels Available",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = XtreamTextPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    uniqueChannels.isEmpty() -> {
+                        item(
+                            key = "live_tv_no_matches",
+                            span = { GridItemSpan(maxLineSpan) }
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp),
+                                color = XtreamSurfaceCard,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, XtreamBorder)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tv,
+                                        contentDescription = null,
+                                        tint = XtreamTextMuted,
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Text(
+                                        text = if (searchQuery.isNotBlank()) {
+                                            "No channels match \"$searchQuery\""
+                                        } else {
+                                            "No channels match the selected filters"
+                                        },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = XtreamTextPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        items(
+                            items = uniqueChannels,
+                            key = { channel -> "livetv_${channel.id}" }
+                        ) { channel ->
+                            LiveChannelSquareTile(
+                                channel = channel,
+                                onWatchClick = { viewModel.openPlayer(channel) },
+                                onLogoLoadFailed = { failedId ->
+                                    if (failedId.startsWith("iptv_")) {
+                                        viewModel.mediaRepository.markChannelLogoFailed(failedId)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
             }
-        }
         }
     }
 
@@ -607,6 +596,54 @@ fun LiveTvScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+fun LiveChannelSquareTile(
+    channel: MediaItem,
+    onWatchClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLogoLoadFailed: ((String) -> Unit)? = null
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, XtreamBorder, RoundedCornerShape(16.dp))
+            .clickable { onWatchClick() }
+            .testTag("live_channel_${channel.id}"),
+        color = XtreamSurfaceCard.copy(alpha = 0.94f)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            LiveChannelLogoBadge(
+                channel = channel,
+                modifier = Modifier
+                    .weight(1f)
+                    .aspectRatio(1f)
+                    .padding(4.dp),
+                onLogoLoadFailed = onLogoLoadFailed
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = channel.title,
+                style = MaterialTheme.typography.labelSmall,
+                color = XtreamTextPrimary,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }
 

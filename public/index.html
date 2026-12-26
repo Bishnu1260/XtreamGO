@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>XtreamGO — Stream Movies, Short Dramas &amp; Live TV</title>
-  <meta name="description" content="Watch Movies, Short Dramas, and Live TV online or offline inside XtreamGO Web." />
-  <meta name="theme-color" content="#070709" />
+  <meta name="description" content="Watch Movies, Series, Short Dramas, and Live TV online or offline inside XtreamGO Web." />
+  <meta name="theme-color" content="#0A0D12" />
   <link rel="icon" type="image/png" href="/assets/xtreamgo_logo.png" />
   <link rel="stylesheet" href="/styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
@@ -30,6 +30,7 @@
   <!-- Persistent pure Golden animated side lines across the Web app -->
   <div class="xtream-edge-glow xtream-edge-left xtream-edge-fixed" aria-hidden="true"></div>
   <div class="xtream-edge-glow xtream-edge-right xtream-edge-fixed" aria-hidden="true"></div>
+
   <!-- Parental Control Reopen Lock Screen -->
   <div id="parentalLockScreen" class="lock-screen hidden" role="dialog" aria-modal="true" aria-labelledby="lockHeading">
     <div class="lock-card">
@@ -52,44 +53,93 @@
     </div>
   </div>
 
-  <!-- Top Sticky Navbar (Viewer-Only — Zero Admin Access) -->
+  <!-- Sticky Glassmorphic Top Navigation Bar -->
   <header class="navbar" id="mainNavbar">
     <div class="nav-inner">
-      <div class="brand-group" id="brandHomeBtn" role="button" tabindex="0" aria-label="XtreamGO Home">
-        <div class="brand-badge brand-badge-logo">
-          <img src="/assets/xtreamgo_logo.png" alt="XtreamGO" />
+      <div class="nav-left">
+        <div class="brand-group" id="brandHomeBtn" role="button" tabindex="0" aria-label="XtreamGO Home">
+          <div class="brand-badge brand-badge-logo">
+            <img src="/assets/xtreamgo_logo.png" alt="XtreamGO" />
+          </div>
+          <div class="brand-text-wrap">
+            <div class="brand-title">Xtream<span>GO</span></div>
+            <div class="brand-sub">Golden Cinema</div>
+          </div>
         </div>
-        <div>
-          <div class="brand-title">Xtream<span>GO</span></div>
-          <div class="brand-sub">Web Cinema</div>
-        </div>
+
+        <nav class="nav-links desktop-nav" id="navTabs" aria-label="Main navigation">
+          <button class="nav-pill active" data-tab="ALL" type="button">Home</button>
+          <button class="nav-pill" data-tab="MOVIE" type="button">Movies</button>
+          <button class="nav-pill" data-tab="SERIES" type="button">Series</button>
+          <button class="nav-pill" data-tab="SHORT_DRAMA" type="button">Shorts</button>
+          <button class="nav-pill" data-tab="LIVE_TV" type="button">Live TV</button>
+          <button class="nav-pill" data-tab="FAVORITES" type="button">My List</button>
+          <button class="nav-pill" data-tab="NEW_POPULAR" type="button">New &amp; Popular</button>
+        </nav>
       </div>
 
-      <nav class="nav-links desktop-nav" id="navTabs" aria-label="Main navigation">
-        <button class="nav-pill active" data-tab="ALL" type="button">Home</button>
-        <button class="nav-pill" data-tab="MOVIE" type="button">Movies</button>
-        <button class="nav-pill" data-tab="ANIME" type="button">Anime</button>
-        <button class="nav-pill" data-tab="SHORT_DRAMA" type="button">Short Dramas</button>
-        <button class="nav-pill" data-tab="LIVE_TV" type="button">Live TV</button>
-        <button class="nav-pill" data-tab="FAVORITES" type="button">My List</button>
-        <button class="nav-pill" data-tab="PROFILE" type="button">Profile</button>
-      </nav>
-
       <div class="nav-actions">
-        <span class="chip" id="networkStatusChip" title="Connection status">
+        <!-- Expandable Header Search -->
+        <div class="nav-search-wrap" id="navSearchWrap">
+          <button id="navSearchToggleBtn" class="nav-icon-btn" type="button" aria-label="Search catalog" title="Search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+          <input id="navSearchInput" class="nav-search-input" type="search" placeholder="Titles, genres, cast..." aria-label="Quick search" />
+        </div>
+
+        <!-- Notifications Bell + Popover -->
+        <div class="nav-notif-wrap">
+          <button id="navNotifBtn" class="nav-icon-btn" type="button" aria-label="Notifications" title="Notifications" aria-expanded="false" aria-controls="notifPopover">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+            <span id="notifBadgeDot" class="notif-dot hidden" aria-hidden="true"></span>
+          </button>
+          <div id="notifPopover" class="notif-popover hidden" role="region" aria-label="Notifications">
+            <div class="notif-popover-head">
+              <strong>Notifications</strong>
+              <span id="notifCountText" class="notif-count">0 updates</span>
+            </div>
+            <div id="notifList" class="notif-list"></div>
+          </div>
+        </div>
+
+        <span class="chip nav-net-chip" id="networkStatusChip" title="Connection status">
           <span class="net-dot" id="networkDot"></span>
           <span id="networkLabel">Online</span>
         </span>
-        <button id="headerDownloadBtn" class="btn btn-outline btn-sm" type="button" title="Downloads" aria-label="Downloads">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+
+        <button id="headerDownloadBtn" class="nav-icon-btn desktop-only-flex" type="button" title="Offline Downloads" aria-label="Offline Downloads">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
         </button>
-        <button id="openApkModalBtn" class="btn btn-outline btn-sm" type="button">Get APK</button>
-        <button id="authActionBtn" class="btn btn-primary btn-sm" type="button">Sign In</button>
+
+        <button id="openApkModalBtn" class="btn btn-outline btn-sm desktop-only-flex" type="button">Get APK</button>
+
+        <button id="authActionBtn" class="nav-avatar-btn" type="button" aria-label="Account Profile or Sign In" title="Account">
+          <span id="authAvatarText">SI</span>
+        </button>
       </div>
+    </div>
+
+    <!-- Mobile Quick Filter Pills -->
+    <div class="mobile-quick-pills" id="mobileQuickPills" aria-label="Quick filters">
+      <button class="quick-pill" data-quick-tab="MOVIE" type="button">Movies</button>
+      <button class="quick-pill" data-quick-tab="SERIES" type="button">Series</button>
+      <button class="quick-pill" data-quick-tab="SHORT_DRAMA" type="button">Shorts</button>
+      <button class="quick-pill" data-quick-tab="LIVE_TV" type="button">Live TV</button>
+      <button class="quick-pill" data-quick-tab="FAVORITES" type="button">My List</button>
     </div>
   </header>
 
-  <!-- Full-bleed Netflix-style Hero Billboard (edge-to-edge across Mobile, MacBook, Linux, PC) -->
+  <!-- Full-Width Edge-to-Edge Cinematic Hero Banner -->
   <section id="heroContainer" class="hero-billboard-host hidden" aria-label="Featured spotlight"></section>
 
   <main class="container" id="mainContent">
@@ -101,19 +151,26 @@
       <span class="chip chip-gold">Announcement</span>
     </div>
 
+    <div id="cloudErrorBanner" class="status-banner status-err hidden" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+      <span id="cloudErrorText">Unable to sync catalog from cloud database.</span>
+      <button id="retryCloudSyncBtn" class="btn btn-primary btn-sm" type="button">Retry Sync</button>
+    </div>
+
+    <!-- Primary content sections (Continue Watching renders IMMEDIATELY below Hero on Home) -->
+    <section id="continueWatchingHost" class="hidden" aria-label="Continue Watching"></section>
+
     <div id="toolbarWrap" class="toolbar">
       <div class="search-box">
-        <input id="searchInput" class="input" type="search" placeholder="Search movies, short dramas, cast, genres, or live TV..." aria-label="Search catalog" />
+        <svg class="search-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input id="searchInput" class="input input-with-icon" type="search" placeholder="Search movies, series, short dramas, cast, genres, or live TV..." aria-label="Search catalog" />
       </div>
       <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
         <button id="openResolverBtn" class="btn btn-outline btn-sm" type="button">Stream by ID / URL</button>
         <div id="categoryFilterRow" class="nav-links"></div>
       </div>
-    </div>
-
-    <div id="cloudErrorBanner" class="status-banner status-err hidden" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-      <span id="cloudErrorText">Unable to sync catalog from cloud database.</span>
-      <button id="retryCloudSyncBtn" class="btn btn-primary btn-sm" type="button">Retry Sync</button>
     </div>
 
     <section id="liveTvHeader" class="live-header-minimal hidden" aria-label="Live TV Channels">
@@ -139,23 +196,25 @@
           </div>
           <div>
             <div class="brand-title">Xtream<span>GO</span></div>
-            <div class="brand-sub">Web Cinema</div>
+            <div class="brand-sub">Golden Cinema</div>
           </div>
         </div>
-        <p class="footer-desc">Stream Movies, Short Dramas, and Live TV seamlessly across every screen with a luxury obsidian-and-gold experience.</p>
+        <p class="footer-desc">Stream Movies, Series, Short Dramas, and Live TV seamlessly across every screen with a sleek dark-and-gold experience.</p>
       </div>
 
       <div class="footer-col">
         <h4>Browse</h4>
         <button type="button" class="footer-link" data-footer-tab="ALL">Home</button>
         <button type="button" class="footer-link" data-footer-tab="MOVIE">Movies</button>
-        <button type="button" class="footer-link" data-footer-tab="SHORT_DRAMA">Short Dramas</button>
+        <button type="button" class="footer-link" data-footer-tab="SERIES">Series</button>
+        <button type="button" class="footer-link" data-footer-tab="SHORT_DRAMA">Shorts</button>
         <button type="button" class="footer-link" data-footer-tab="LIVE_TV">Live TV</button>
       </div>
 
       <div class="footer-col">
         <h4>Your Library</h4>
         <button type="button" class="footer-link" data-footer-tab="FAVORITES">My List</button>
+        <button type="button" class="footer-link" data-footer-tab="NEW_POPULAR">New &amp; Popular</button>
         <button type="button" class="footer-link" data-footer-tab="DOWNLOADS">Offline Downloads</button>
         <button type="button" class="footer-link" data-footer-tab="PROFILE">Profile &amp; Settings</button>
       </div>
@@ -166,6 +225,7 @@
         <button id="footerPrivacyBtn" type="button" class="footer-link">Privacy Policy</button>
         <div class="footer-devices" aria-label="Supported platforms">
           <span>Mobile</span>
+          <span>Tablet</span>
           <span>MacBook</span>
           <span>Linux</span>
           <span>Windows PC</span>
@@ -173,31 +233,47 @@
       </div>
     </div>
     <div class="footer-bottom">
-      <span>&copy; 2026 XtreamGO &bull; Movies, Short Dramas &amp; Live TV</span>
+      <span>&copy; 2026 XtreamGO &bull; Movies, Series, Short Dramas &amp; Live TV</span>
       <span>Optimized for Mobile, Tablet, MacBook, Linux &amp; PC</span>
     </div>
   </footer>
 
-  <!-- Mobile Bottom Navigation -->
+  <!-- Fixed Mobile Bottom Navigation Bar (5 Tabs: Home, Shorts, Search, Downloads, Profile) -->
   <nav class="mobile-nav" id="mobileNav" aria-label="Mobile navigation">
     <button class="mobile-nav-btn active" data-tab="ALL" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+      </svg>
       <span>Home</span>
     </button>
-    <button class="mobile-nav-btn" data-tab="ANIME" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-      <span>Anime</span>
+    <button class="mobile-nav-btn" data-tab="SHORT_DRAMA" type="button">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
+        <polygon points="10 9 15 12 10 15 10 9" fill="currentColor"></polygon>
+      </svg>
+      <span>Shorts</span>
     </button>
-    <button class="mobile-nav-btn" data-tab="LIVE_TV" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="15" rx="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
-      <span>Live</span>
+    <button class="mobile-nav-btn" data-action="SEARCH" type="button">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <span>Search</span>
     </button>
-    <button class="mobile-nav-btn" data-tab="FAVORITES" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
-      <span>My List</span>
+    <button class="mobile-nav-btn" data-tab="DOWNLOADS" type="button">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+      <span>Downloads</span>
     </button>
     <button class="mobile-nav-btn" data-tab="PROFILE" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>
       <span>Profile</span>
     </button>
   </nav>
@@ -273,74 +349,234 @@
     </div>
   </div>
 
-  <!-- Custom Video Player Modal -->
-  <div id="playerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <!-- Custom Online Video Player Overlay (16:9 Fullscreen & Responsive, Auto-Hiding Controls) -->
+  <div id="playerModal" class="modal-backdrop player-backdrop hidden" role="dialog" aria-modal="true" aria-label="Video Player">
     <div class="modal player-modal">
-      <div class="modal-header">
-        <div style="min-width: 0;">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <h3 id="playerTitle" style="font-size: 18px; word-break: break-word;">Now Playing</h3>
-            <span id="playerSourceBadge" class="chip chip-green hidden">Playing Offline</span>
-          </div>
-          <p id="playerSubtitle" style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;"></p>
-        </div>
-        <div style="display: flex; gap: 8px; align-items: center; flex-shrink: 0;">
-          <button id="goLiveBtn" class="btn btn-primary btn-sm hidden" type="button">Sync to Live</button>
-          <button id="closePlayerModal" class="btn btn-outline btn-sm" type="button">Close</button>
-        </div>
-      </div>
-
-      <div class="video-stage" id="videoStage">
+      <div class="video-stage controls-visible" id="videoStage" tabindex="0">
         <video id="hlsVideo" playsinline preload="auto"></video>
         <iframe id="embedFrame" class="hidden" width="100%" height="560" frameborder="0" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+
         <div id="iframeLoadingOverlay" class="iframe-loading-overlay hidden">
           <div class="spinner-ring"></div>
-          <span>Loading...</span>
+          <span>Loading stream...</span>
         </div>
+
         <div id="iframeTimeoutBar" class="iframe-timeout-bar hidden">
-          <span>Slow stream</span>
+          <span>Slow stream detected</span>
           <div style="display: flex; gap: 6px;">
             <button id="iframeRetryBtn" class="ctrl-btn" type="button">Reload</button>
-            <button id="iframeSwitchBtn" class="ctrl-btn active hidden" type="button">Switch</button>
+            <button id="iframeSwitchBtn" class="ctrl-btn active hidden" type="button">Switch Source</button>
           </div>
         </div>
+
+        <!-- Auto-Hiding Top Player Bar -->
+        <div class="player-overlay-top" id="playerOverlayTop">
+          <div class="player-top-left">
+            <button id="closePlayerModal" class="player-icon-circle" type="button" aria-label="Back and close player" title="Back">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+            </button>
+            <div class="player-heading-wrap">
+              <div class="player-title-row">
+                <h3 id="playerTitle" class="player-overlay-title">Now Playing</h3>
+                <span class="player-brand-pill">XtreamGO</span>
+                <span id="playerSourceBadge" class="chip chip-green hidden">Playing Offline</span>
+              </div>
+              <p id="playerSubtitle" class="player-overlay-sub"></p>
+            </div>
+          </div>
+
+          <div class="player-top-right">
+            <button id="goLiveBtn" class="btn btn-live btn-sm hidden" type="button">
+              <span class="live-dot-inline" aria-hidden="true"></span>Sync Live
+            </button>
+            <button id="playerCastBtn" class="player-icon-circle" type="button" aria-label="Cast" title="Cast">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"></path>
+                <line x1="2" y1="20" x2="2.01" y2="20"></line>
+              </svg>
+            </button>
+            <button id="playerTopSubsBtn" class="player-quick-pill" type="button" aria-label="Audio and Subtitles">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                <path d="M7 15h4M15 15h2M7 11h2M13 11h4"></path>
+              </svg>
+              <span>CC</span>
+            </button>
+            <button id="playerSettingsBtn" class="player-icon-circle" type="button" aria-label="Video quality settings" title="Quality Settings">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Center Playback Controls (-10s, Golden Play/Pause, +10s) -->
+        <div class="player-center-controls" id="playerCenterControls">
+          <button id="playerCenterBackBtn" class="player-center-circle" type="button" aria-label="Rewind 10 seconds" title="Rewind 10s">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+            <span>10</span>
+          </button>
+
+          <button id="playerCenterPlayBtn" class="player-center-play" type="button" aria-label="Play or Pause">
+            <svg id="playerCenterPlayIcon" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+            <svg id="playerCenterPauseIcon" class="hidden" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="4" width="4.5" height="16" rx="1"></rect>
+              <rect x="13.5" y="4" width="4.5" height="16" rx="1"></rect>
+            </svg>
+          </button>
+
+          <button id="playerCenterFwdBtn" class="player-center-circle" type="button" aria-label="Forward 10 seconds" title="Forward 10s">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+            <span>10</span>
+          </button>
+        </div>
+
+        <!-- Auto-Hiding Bottom Player Bar (Smart Timeline + Action Row) -->
+        <div id="playerControlsBar" class="player-overlay-bottom">
+          <div id="seekRow" class="smart-seek-wrap">
+            <span id="playerCurrentTime" class="seek-time">0:00</span>
+            <div class="timeline-track-wrap" id="timelineTrackWrap">
+              <div class="timeline-bg">
+                <div id="playerBufferBar" class="timeline-buffer" style="width: 0%;"></div>
+                <div id="playerPlayedBar" class="timeline-played" style="width: 0%;"></div>
+              </div>
+              <input id="playerSeekbar" class="smart-seek-input" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek video position" />
+              <div id="scrubPreviewBox" class="scrub-preview-box hidden" aria-hidden="true">
+                <img id="scrubPreviewImg" alt="" />
+                <span id="scrubPreviewTime">0:00</span>
+              </div>
+            </div>
+            <span id="playerDuration" class="seek-time">0:00</span>
+          </div>
+
+          <div class="player-action-row">
+            <div class="player-action-group">
+              <button id="playerSkipBackBtn" class="player-action-btn" type="button" aria-label="Skip back 10 seconds">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                <span>-10s</span>
+              </button>
+              <button id="playerPlayPauseBtn" class="player-action-btn player-action-gold" type="button">
+                <span>Play</span>
+              </button>
+              <button id="playerSkipFwdBtn" class="player-action-btn" type="button" aria-label="Skip forward 10 seconds">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                <span>+10s</span>
+              </button>
+              <button id="playerNextEpBtn" class="player-action-btn hidden" type="button">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+                <span>Next Ep</span>
+              </button>
+
+              <!-- Volume Control -->
+              <div class="player-volume-wrap">
+                <button id="playerMuteBtn" class="player-action-btn" type="button" aria-label="Mute or unmute">
+                  <svg id="volIconOn" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+                  <svg id="volIconOff" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+                  <span id="playerMuteLabel">Mute</span>
+                </button>
+                <input id="playerVolumeSlider" class="player-volume-slider" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" />
+              </div>
+            </div>
+
+            <div class="player-action-group player-action-right">
+              <button id="playerSubsBtn" class="player-action-btn" type="button">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M7 15h4M15 15h2M7 11h2M13 11h4"></path></svg>
+                <span>Audio &amp; CC</span>
+              </button>
+
+              <label class="player-speed-pill" aria-label="Playback speed">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                <select id="playerSpeedSelect" aria-label="Playback speed">
+                  <option value="0.5">0.5x</option>
+                  <option value="0.75">0.75x</option>
+                  <option value="1" selected>1x</option>
+                  <option value="1.25">1.25x</option>
+                  <option value="1.5">1.5x</option>
+                  <option value="1.75">1.75x</option>
+                  <option value="2">2x</option>
+                </select>
+              </label>
+
+              <button id="playerEpisodesBtn" class="player-action-btn hidden" type="button">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                <span>Episodes</span>
+              </button>
+
+              <button id="playerDownloadBtn" class="player-action-btn" type="button">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                <span>Save</span>
+              </button>
+
+              <button id="playerLockBtn" class="player-action-btn" type="button">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                <span>Lock</span>
+              </button>
+
+              <button id="playerPipBtn" class="player-action-btn" type="button" title="Picture-in-Picture">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"></rect></svg>
+                <span>PiP</span>
+              </button>
+
+              <button id="playerFullscreenBtn" class="player-action-btn" type="button">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                <span>Full</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Orientation Toggle (Short Dramas) -->
         <button id="orientationToggleBtn" class="orientation-toggle-btn hidden" type="button" title="Switch Portrait / Landscape">Landscape</button>
+
+        <!-- Quality Settings Popover -->
+        <div id="playerQualityPopover" class="player-popover hidden" role="menu" aria-label="Video quality">
+          <div class="player-popover-title">Video Quality</div>
+          <div id="playerQualityList" class="player-popover-list"></div>
+        </div>
+
+        <!-- Audio & Subtitles Popover -->
+        <div id="playerSubsPopover" class="player-popover hidden" role="menu" aria-label="Audio and Subtitles">
+          <div class="player-popover-title">Audio Track</div>
+          <div id="playerAudioList" class="player-popover-list"></div>
+          <div class="player-popover-title" style="margin-top: 10px;">Subtitles</div>
+          <div id="playerSubtitleList" class="player-popover-list"></div>
+        </div>
+
+        <!-- Slide-Out Episodes Drawer -->
+        <aside id="playerEpisodesDrawer" class="player-episodes-drawer hidden" aria-label="Episodes list">
+          <div class="drawer-head">
+            <h4>Episodes &amp; Parts</h4>
+            <button id="closeEpisodesDrawerBtn" class="player-icon-circle" type="button" aria-label="Close episodes drawer">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
+          <div id="playerEpisodesDrawerList" class="drawer-list"></div>
+        </aside>
+
+        <!-- Mobile Touch Lock Overlay -->
+        <div id="playerLockOverlay" class="player-lock-overlay hidden">
+          <button id="playerUnlockBtn" class="player-unlock-pill" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>
+            <span>Screen Locked &bull; Tap to Unlock</span>
+          </button>
+        </div>
       </div>
 
       <div id="liveQuickSwitcher" class="live-quick-switcher hidden" aria-label="Switch live channel"></div>
       <div id="playerFallbackRow" class="hidden" style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;"></div>
-
-      <div id="playerControlsBar" class="player-controls-bar">
-        <div id="seekRow" class="seek-row">
-          <span id="playerCurrentTime" class="seek-time">0:00</span>
-          <input id="playerSeekbar" class="seek-slider" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek video position" />
-          <span id="playerDuration" class="seek-time">0:00</span>
-        </div>
-        <div class="control-buttons-row">
-          <div class="control-group">
-            <button id="playerSkipBackBtn" class="ctrl-btn" type="button" aria-label="Skip back 10 seconds">-10s</button>
-            <button id="playerPlayPauseBtn" class="ctrl-btn active" type="button">Play</button>
-            <button id="playerSkipFwdBtn" class="ctrl-btn" type="button" aria-label="Skip forward 10 seconds">+10s</button>
-            <button id="playerNextEpBtn" class="ctrl-btn hidden" type="button">Next</button>
-          </div>
-          <div class="control-group">
-            <select id="playerSpeedSelect" class="ctrl-btn" style="width: auto; padding-right: 8px;" aria-label="Playback speed">
-              <option value="0.5">0.5x</option>
-              <option value="0.75">0.75x</option>
-              <option value="1" selected>1x</option>
-              <option value="1.25">1.25x</option>
-              <option value="1.5">1.5x</option>
-              <option value="1.75">1.75x</option>
-              <option value="2">2x</option>
-            </select>
-            <button id="playerPipBtn" class="ctrl-btn hidden" type="button" title="Picture-in-Picture">PiP</button>
-            <button id="playerMuteBtn" class="ctrl-btn" type="button">Mute</button>
-            <button id="playerFullscreenBtn" class="ctrl-btn" type="button">Full</button>
-          </div>
-        </div>
-      </div>
-
-      <p id="playerStatus" style="margin-top: 8px; font-size: 12px; color: var(--text-secondary);"></p>
+      <p id="playerStatus" class="player-status-line"></p>
     </div>
   </div>
 
@@ -432,7 +668,7 @@
     </div>
   </div>
 
-  <!-- Unified StreamResolver Modal (IMDb ID, TMDB ID, Embed URL, Direct .m3u8/.mp4) -->
+  <!-- Unified StreamResolver Modal -->
   <div id="resolverModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal" style="max-width: 500px;">
       <div class="modal-header">

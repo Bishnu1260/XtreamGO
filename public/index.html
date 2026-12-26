@@ -2,7 +2,7 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>XtreamGO — Stream Movies, Short Dramas &amp; Live TV</title>
   <meta name="description" content="Watch Movies, Short Dramas, and Live TV online or offline inside XtreamGO Web." />
   <meta name="theme-color" content="#070709" />
@@ -53,7 +53,7 @@
   </div>
 
   <!-- Top Sticky Navbar (Viewer-Only — Zero Admin Access) -->
-  <header class="navbar">
+  <header class="navbar" id="mainNavbar">
     <div class="nav-inner">
       <div class="brand-group" id="brandHomeBtn" role="button" tabindex="0" aria-label="XtreamGO Home">
         <div class="brand-badge brand-badge-logo">
@@ -89,7 +89,10 @@
     </div>
   </header>
 
-  <main class="container">
+  <!-- Full-bleed Netflix-style Hero Billboard (edge-to-edge across Mobile, MacBook, Linux, PC) -->
+  <section id="heroContainer" class="hero-billboard-host hidden" aria-label="Featured spotlight"></section>
+
+  <main class="container" id="mainContent">
     <div id="announcementBar" class="announcement-bar hidden">
       <div>
         <strong id="announcementTitle"></strong>
@@ -124,15 +127,54 @@
       <div id="liveFilterRow" class="live-filter-row"></div>
     </section>
 
-    <section id="heroContainer" class="hidden"></section>
     <section id="contentSections"></section>
   </main>
 
-  <footer class="site-footer">
-    <span>&copy; 2026 XtreamGO &bull; Movies, Short Dramas &amp; Live TV</span>
-    <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap;">
-      <button id="footerApkBtn" type="button" class="ctrl-btn">Download Android APK (v1.0.0)</button>
-      <button id="footerPrivacyBtn" type="button" class="ctrl-btn">Privacy Policy</button>
+  <footer class="site-footer" aria-label="Site footer">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <div class="brand-group" style="cursor: default;">
+          <div class="brand-badge brand-badge-logo">
+            <img src="/assets/xtreamgo_logo.png" alt="XtreamGO" />
+          </div>
+          <div>
+            <div class="brand-title">Xtream<span>GO</span></div>
+            <div class="brand-sub">Web Cinema</div>
+          </div>
+        </div>
+        <p class="footer-desc">Stream Movies, Short Dramas, and Live TV seamlessly across every screen with a luxury obsidian-and-gold experience.</p>
+      </div>
+
+      <div class="footer-col">
+        <h4>Browse</h4>
+        <button type="button" class="footer-link" data-footer-tab="ALL">Home</button>
+        <button type="button" class="footer-link" data-footer-tab="MOVIE">Movies</button>
+        <button type="button" class="footer-link" data-footer-tab="SHORT_DRAMA">Short Dramas</button>
+        <button type="button" class="footer-link" data-footer-tab="LIVE_TV">Live TV</button>
+      </div>
+
+      <div class="footer-col">
+        <h4>Your Library</h4>
+        <button type="button" class="footer-link" data-footer-tab="FAVORITES">My List</button>
+        <button type="button" class="footer-link" data-footer-tab="DOWNLOADS">Offline Downloads</button>
+        <button type="button" class="footer-link" data-footer-tab="PROFILE">Profile &amp; Settings</button>
+      </div>
+
+      <div class="footer-col">
+        <h4>Apps &amp; Support</h4>
+        <button id="footerApkBtn" type="button" class="footer-link">Download Android APK (v1.0.0)</button>
+        <button id="footerPrivacyBtn" type="button" class="footer-link">Privacy Policy</button>
+        <div class="footer-devices" aria-label="Supported platforms">
+          <span>Mobile</span>
+          <span>MacBook</span>
+          <span>Linux</span>
+          <span>Windows PC</span>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; 2026 XtreamGO &bull; Movies, Short Dramas &amp; Live TV</span>
+      <span>Optimized for Mobile, Tablet, MacBook, Linux &amp; PC</span>
     </div>
   </footer>
 

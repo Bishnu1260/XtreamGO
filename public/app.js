@@ -1057,110 +1057,106 @@ function getHeroSlides() {
 function renderHeroCarousel() {
   clearChildren(els.heroContainer);
   clearInterval(state.heroTimer);
+  const setHeroActive = (active) => {
+    document.body.classList.toggle("has-hero", Boolean(active));
+  };
   if (["FAVORITES", "DOWNLOADS", "PROFILE", "LIVE_TV"].includes(state.tab)) {
     els.heroContainer.classList.add("hidden");
+    setHeroActive(false);
     return;
   }
   const slides = getHeroSlides();
   if (!slides.length) {
     els.heroContainer.classList.add("hidden");
+    setHeroActive(false);
     return;
   }
   if (state.heroIndex >= slides.length) state.heroIndex = 0;
   const current = slides[state.heroIndex];
 
-  const wrap = createEl("div", "hero-carousel");
-  const card = createEl("div", "hero-card");
-  const content = createEl("div", "hero-content");
+  const billboard = createEl("div", "hero-billboard");
+  const imgUrl = safeMediaUrl(current.backdropUrl || current.posterUrl);
+  if (imgUrl) {
+    const bgImg = createEl("img", "hero-billboard-bg");
+    bgImg.src = imgUrl;
+    bgImg.alt = current.title || "Featured";
+    bgImg.fetchPriority = "high";
+    billboard.appendChild(bgImg);
+  }
+  billboard.appendChild(createEl("div", "hero-billboard-scrim"));
+
+  const inner = createEl("div", "hero-billboard-inner");
   const badges = createEl("div", "hero-badges");
-  badges.appendChild(createEl("span", "chip chip-red", current.badge || (current.isLive ? "LIVE TV" : current.type === "SHORT_DRAMA" ? "SHORT DRAMA" : "MOVIE")));
+  badges.appendChild(createEl("span", "chip chip-red", current.badge || (current.isLive ? "LIVE TV" : current.type === "SHORT_DRAMA" ? "SHORT DRAMA" : "FEATURED")));
   if (current.rating) badges.appendChild(createEl("span", "chip chip-gold", `★ ${Number(current.rating).toFixed(1)}`));
+  badges.appendChild(createEl("span", "chip", "4K UHD"));
 
   const title = createEl("h1", "hero-title", current.title || current.name);
   const metaParts = [current.year, current.duration, ...(current.genres || []).slice(0, 3)].filter(Boolean);
-  const meta = createEl("p", "hero-meta", metaParts.join(" • "));
-  const synopsis = createEl("p", "hero-synopsis", current.synopsis || "Stream directly on XtreamGO Web.");
+  const meta = createEl("p", "hero-meta", metaParts.join("  •  "));
+  const synopsis = createEl("p", "hero-synopsis", current.synopsis || "Stream directly on XtreamGO across Mobile, MacBook, Linux & PC.");
 
-  const actions = createEl("div", "");
-  actions.style.display = "flex";
-  actions.style.gap = "10px";
-  actions.style.flexWrap = "wrap";
-
+  const actions = createEl("div", "hero-cta-row");
   const linkedItem = current.isSlide
     ? (state.catalog.find((c) => c.id === current.linkedMediaId) || state.channels.find((c) => c.id === current.linkedMediaId) || current)
     : current;
 
-  const watchBtn = createEl("button", "btn btn-primary", "Watch Now");
+  const watchBtn = createEl("button", "btn btn-primary hero-cta-btn", "▶  Watch Now");
   watchBtn.type = "button";
   watchBtn.onclick = () => openPlayer(linkedItem);
   actions.appendChild(watchBtn);
 
-  if (!linkedItem.isLive && !current.isSlide) {
-    const infoBtn = createEl("button", "btn btn-outline", "Details");
-    infoBtn.type = "button";
-    infoBtn.onclick = () => openDetail(linkedItem);
-    actions.appendChild(infoBtn);
-  } else if (linkedItem.id && !linkedItem.isSlide) {
-    const infoBtn = createEl("button", "btn btn-outline", "Details");
+  if (linkedItem.id && !linkedItem.isSlide) {
+    const infoBtn = createEl("button", "btn hero-btn-glass hero-cta-btn", "ⓘ  More Info");
     infoBtn.type = "button";
     infoBtn.onclick = () => openDetail(linkedItem);
     actions.appendChild(infoBtn);
   }
 
-  content.append(badges, title, meta, synopsis, actions);
-
-  const mediaWrap = createEl("div", "hero-media");
-  const imgUrl = safeMediaUrl(current.backdropUrl || current.posterUrl);
-  if (imgUrl) {
-    const img = createEl("img");
-    img.src = imgUrl;
-    img.alt = current.title || "Featured";
-    mediaWrap.appendChild(img);
-  }
-
-  card.append(content, mediaWrap);
-  wrap.appendChild(card);
+  inner.append(badges, title);
+  if (metaParts.length) inner.appendChild(meta);
+  inner.append(synopsis, actions);
+  billboard.appendChild(inner);
 
   if (slides.length > 1) {
-    const controls = createEl("div", "hero-controls");
-    const prevBtn = createEl("button", "hero-nav-btn", "‹");
+    const prevBtn = createEl("button", "hero-side-arrow hero-side-prev", "‹");
     prevBtn.type = "button";
-    prevBtn.setAttribute("aria-label", "Previous slide");
+    prevBtn.setAttribute("aria-label", "Previous spotlight");
     prevBtn.onclick = () => {
       state.heroIndex = (state.heroIndex - 1 + slides.length) % slides.length;
       renderHeroCarousel();
     };
-    const dots = createEl("div", "hero-dots");
+    const nextBtn = createEl("button", "hero-side-arrow hero-side-next", "›");
+    nextBtn.type = "button";
+    nextBtn.setAttribute("aria-label", "Next spotlight");
+    nextBtn.onclick = () => {
+      state.heroIndex = (state.heroIndex + 1) % slides.length;
+      renderHeroCarousel();
+    };
+    const dots = createEl("div", "hero-dots-overlay");
     slides.forEach((_, idx) => {
       const dot = createEl("button", `hero-dot ${idx === state.heroIndex ? "active" : ""}`);
       dot.type = "button";
-      dot.setAttribute("aria-label", `Slide ${idx + 1}`);
+      dot.setAttribute("aria-label", `Spotlight ${idx + 1}`);
       dot.onclick = () => {
         state.heroIndex = idx;
         renderHeroCarousel();
       };
       dots.appendChild(dot);
     });
-    const nextBtn = createEl("button", "hero-nav-btn", "›");
-    nextBtn.type = "button";
-    nextBtn.setAttribute("aria-label", "Next slide");
-    nextBtn.onclick = () => {
-      state.heroIndex = (state.heroIndex + 1) % slides.length;
-      renderHeroCarousel();
-    };
-    controls.append(prevBtn, dots, nextBtn);
-    wrap.appendChild(controls);
+    billboard.append(prevBtn, nextBtn, dots);
 
     state.heroTimer = setInterval(() => {
       if (!document.hidden && els.playerModal.classList.contains("hidden")) {
         state.heroIndex = (state.heroIndex + 1) % slides.length;
         renderHeroCarousel();
       }
-    }, 6000);
+    }, 6500);
   }
 
-  els.heroContainer.appendChild(wrap);
+  els.heroContainer.appendChild(billboard);
   els.heroContainer.classList.remove("hidden");
+  setHeroActive(true);
 }
 
 function buildMediaCard(item, progressPct = 0) {
@@ -1231,19 +1227,39 @@ function buildLiveCard(ch) {
   return card;
 }
 
-function appendSection(heading, countText, items, isLive = false) {
+function appendSection(heading, countText, items, isLive = false, useCarousel = false) {
   if (!items.length) return;
   const sec = createEl("section", "section");
   const header = createEl("div", "section-header");
   const titleWrap = createEl("div", "section-title-wrap");
   titleWrap.append(createEl("span", "section-accent"), createEl("h2", "section-heading", heading));
   header.append(titleWrap, createEl("span", "section-count", countText));
-  const grid = createEl("div", isLive ? "live-grid" : "media-grid");
-  items.forEach((item) => {
-    const pct = item._progressPct || 0;
-    grid.appendChild(isLive ? buildLiveCard(item) : buildMediaCard(item, pct));
-  });
-  sec.append(header, grid);
+
+  if (useCarousel) {
+    const wrap = createEl("div", "swimlane-wrap");
+    const track = createEl("div", "swimlane-track");
+    items.forEach((item) => {
+      const pct = item._progressPct || 0;
+      track.appendChild(isLive ? buildLiveCard(item) : buildMediaCard(item, pct));
+    });
+    const prevBtn = createEl("button", "swimlane-arrow swimlane-prev", "‹");
+    prevBtn.type = "button";
+    prevBtn.setAttribute("aria-label", `Scroll ${heading} left`);
+    prevBtn.onclick = () => track.scrollBy({ left: -Math.max(320, track.clientWidth * 0.8), behavior: "smooth" });
+    const nextBtn = createEl("button", "swimlane-arrow swimlane-next", "›");
+    nextBtn.type = "button";
+    nextBtn.setAttribute("aria-label", `Scroll ${heading} right`);
+    nextBtn.onclick = () => track.scrollBy({ left: Math.max(320, track.clientWidth * 0.8), behavior: "smooth" });
+    wrap.append(prevBtn, track, nextBtn);
+    sec.append(header, wrap);
+  } else {
+    const grid = createEl("div", isLive ? "live-grid" : "media-grid");
+    items.forEach((item) => {
+      const pct = item._progressPct || 0;
+      grid.appendChild(isLive ? buildLiveCard(item) : buildMediaCard(item, pct));
+    });
+    sec.append(header, grid);
+  }
   els.contentSections.appendChild(sec);
 }
 
@@ -1570,11 +1586,13 @@ function renderAll() {
   clearChildren(els.contentSections);
 
   if (state.tab === "DOWNLOADS") {
+    document.body.classList.remove("has-hero");
     if (els.platformRailSection) els.platformRailSection.classList.add("hidden");
     renderDownloadsTab();
     return;
   }
   if (state.tab === "PROFILE") {
+    document.body.classList.remove("has-hero");
     if (els.platformRailSection) els.platformRailSection.classList.add("hidden");
     renderProfileTab();
     return;
@@ -1586,35 +1604,37 @@ function renderAll() {
   renderHeroCarousel();
   renderPlatformRail();
 
+  const useHomeCarousels = state.tab === "ALL" && !String(state.search || "").trim() && state.categoryFilter === "ALL";
+
   if (state.tab === "ALL") {
     if (state.history.length) {
-      const continueItems = state.history.slice(0, 8).map((h) => {
+      const continueItems = state.history.slice(0, 12).map((h) => {
         const found = state.catalog.find((c) => c.id === h.itemId);
         if (!found) return null;
         const pct = h.durationMs > 0 ? Math.min(100, ((h.playbackPositionMs || 0) / h.durationMs) * 100) : 0;
         return { ...found, _progressPct: pct };
       }).filter(Boolean);
-      appendSection("Continue Watching", `${continueItems.length} Resumable`, continueItems);
+      appendSection("Continue Watching", `${continueItems.length} Resumable`, continueItems, false, useHomeCarousels);
     }
 
     const pinned = filteredVod
       .filter((i) => i.showFirstOnHome)
       .sort((a, b) => (a.pinOrder || a.homePriority || 99) - (b.pinOrder || b.homePriority || 99));
-    appendSection("Featured Picks", `${pinned.length} Picks`, pinned);
+    appendSection("Featured Picks", `${pinned.length} Picks`, pinned, false, useHomeCarousels);
 
     const movies = filteredVod.filter((i) => i.type === "MOVIE");
     const dramas = filteredVod.filter((i) => i.type === "SHORT_DRAMA");
-    appendSection("Short Dramas", `${dramas.length} Series`, dramas);
-    appendSection("Movies", `${movies.length} Titles`, movies);
+    appendSection("Short Dramas", `${dramas.length} Series`, dramas, false, useHomeCarousels);
+    appendSection("Movies", `${movies.length} Titles`, movies, false, useHomeCarousels);
 
     state.categories.forEach((cat) => {
       const catItems = filteredVod.filter((i) =>
         [...(i.categories || []), ...(i.genres || [])].some((c) => String(c).toLowerCase() === String(cat.name).toLowerCase())
       );
-      if (catItems.length) appendSection(cat.name, `${catItems.length} Titles`, catItems);
+      if (catItems.length) appendSection(cat.name, `${catItems.length} Titles`, catItems, false, useHomeCarousels);
     });
 
-    appendSection("Live TV Channels", `${filteredLive.length} Live`, filteredLive, true);
+    appendSection("Live TV Channels", `${filteredLive.length} Live`, filteredLive, true, useHomeCarousels);
   } else if (state.tab === "MOVIE") {
     const movies = filteredVod.filter((i) => i.type === "MOVIE");
     appendSection("Movies", `${movies.length} Titles`, movies);
@@ -2472,6 +2492,27 @@ if (headerDownloadBtn) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 }
+
+// Scroll-reactive Netflix navbar (transparent over hero -> frosted obsidian glass on scroll)
+const mainNavbarEl = document.getElementById("mainNavbar");
+if (mainNavbarEl) {
+  const syncNavScroll = () => {
+    mainNavbarEl.classList.toggle("scrolled", window.scrollY > 36);
+  };
+  window.addEventListener("scroll", syncNavScroll, { passive: true });
+  syncNavScroll();
+}
+
+// Wire 4-column Netflix-style footer quick navigation links
+document.querySelectorAll("[data-footer-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const targetTab = btn.getAttribute("data-footer-tab");
+    if (targetTab) {
+      setActiveTab(targetTab);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  });
+});
 
 function playXtreamIntro() {
   const overlay = document.getElementById("xtreamIntroOverlay");

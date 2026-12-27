@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -274,7 +274,7 @@ fun DownloadsScreen(
                     )
                 }
             }
-            items(shortDramaGroups, key = { "series_folder_${it.mediaId}" }) { group ->
+            itemsIndexed(shortDramaGroups, key = { idx, g -> "series_folder_${g.mediaId}_$idx" }) { _, group ->
                 ShortDramaSeriesFolderCard(
                     group = group,
                     onPlaySeries = { viewModel.playSeriesFromOffline(group.mediaId) },
@@ -302,7 +302,7 @@ fun DownloadsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
-            items(activeMovies, key = { it.id }) { dl ->
+            itemsIndexed(activeMovies, key = { idx, dl -> "active_dl_${dl.id}_$idx" }) { _, dl ->
                 DownloadTaskCard(
                     item = dl,
                     onPause = { viewModel.pauseDownload(dl.id) },
@@ -325,7 +325,7 @@ fun DownloadsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
-            items(completedMovies, key = { it.id }) { dl ->
+            itemsIndexed(completedMovies, key = { idx, dl -> "saved_dl_${dl.id}_$idx" }) { _, dl ->
                 DownloadTaskCard(
                     item = dl,
                     onPause = { },

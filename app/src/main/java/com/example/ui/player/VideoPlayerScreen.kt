@@ -270,7 +270,7 @@ fun VideoPlayerScreen(
             ownManager?.release()
         }
     }
-    val manager = playbackManager ?: ownManager!!
+    val manager = playbackManager ?: ownManager ?: return
 
     if (!isAuthenticated) {
         LaunchedEffect(Unit) {
@@ -2084,7 +2084,7 @@ fun VideoPlayerScreen(
 
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val uniqueDrawerChannels = filteredDrawerChannels.distinctBy { it.id }
-                            itemsIndexed(uniqueDrawerChannels, key = { _, ch -> "player_ch_${ch.id}" }) { _, ch ->
+                            itemsIndexed(uniqueDrawerChannels, key = { idx, ch -> "player_ch_${ch.id}_$idx" }) { _, ch ->
                                 val isCurrent = ch.id == media.id
                                 Surface(
                                     modifier = Modifier

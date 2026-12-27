@@ -16,6 +16,9 @@ import java.net.CookiePolicy
 
 class XtreamGoApplication : Application(), ImageLoaderFactory {
 
+    @Volatile
+    private var activeImageLoader: ImageLoader? = null
+
     override fun onCreate() {
         super.onCreate()
         initializeFirebase()
@@ -31,9 +34,11 @@ class XtreamGoApplication : Application(), ImageLoaderFactory {
             .okHttpClient { XtreamNetworkClient.sharedHttpClient }
             .crossfade(false)
             .respectCacheHeaders(false)
+            .allowHardware(true)
+            .allowRgb565(true)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(0.25)
+                    .maxSizePercent(0.20)
                     .build()
             }
 
@@ -43,7 +48,7 @@ class XtreamGoApplication : Application(), ImageLoaderFactory {
                 builder.diskCache {
                     DiskCache.Builder()
                         .directory(cacheDir)
-                        .maxSizeBytes(80L * 1024L * 1024L)
+                        .maxSizeBytes(96L * 1024L * 1024L)
                         .build()
                 }
             }
@@ -51,7 +56,25 @@ class XtreamGoApplication : Application(), ImageLoaderFactory {
             Log.w("XtreamGoApplication", "Coil disk cache fallback: ${t.message}")
         }
 
-        return builder.build()
+        return builder.build().also { activeImageLoader = it }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        try {
+            if (level >= TRIM_MEMORY_BACKGROUND) {
+                activeImageLoader?.memoryCache?.clear()
+            } else {
+                activeImageLoader?.memoryCache?.trimMemory(level)
+            }
+        } catch (_: Throwable) {}
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        try {
+            activeImageLoader?.memoryCache?.clear()
+        } catch (_: Throwable) {}
     }
 
     private fun initializeFirebase() {

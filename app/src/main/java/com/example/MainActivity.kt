@@ -76,6 +76,7 @@ import com.example.ui.theme.XtreamTextPrimary
 import com.example.ui.theme.XtreamTextSecondary
 import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : FragmentActivity() {
 
@@ -121,7 +122,9 @@ class MainActivity : FragmentActivity() {
         super.onStart()
         if (wentToBackground) {
             wentToBackground = false
-            viewModel.lockForReopenIfParentalEnabled()
+            try {
+                viewModel.lockForReopenIfParentalEnabled()
+            } catch (_: Throwable) {}
         }
     }
 
@@ -135,8 +138,12 @@ class MainActivity : FragmentActivity() {
             // Firebase initialization handled safely across all Android versions
         }
 
-        enableEdgeToEdge()
-        PlayerGestureHelper.applyWindowBrightness(this, 1.0f)
+        try {
+            enableEdgeToEdge()
+        } catch (_: Throwable) {}
+        try {
+            PlayerGestureHelper.applyWindowBrightness(this, 1.0f)
+        } catch (_: Throwable) {}
 
         setContent {
             MyApplicationTheme {
@@ -187,7 +194,9 @@ fun MainAppContent(viewModel: MainViewModel) {
     val inPipMode = rememberIsInPipMode()
 
     LaunchedEffect(activity) {
-        PlayerGestureHelper.applyWindowBrightness(activity, 1.0f)
+        try {
+            PlayerGestureHelper.applyWindowBrightness(activity, 1.0f)
+        } catch (_: Throwable) {}
     }
 
     // Lazily create XtreamPlaybackManager ONLY when the user actually opens the player or plays media
@@ -235,11 +244,13 @@ fun MainAppContent(viewModel: MainViewModel) {
         }
     }
 
-    val isPlaying by (activePlaybackManager?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
-    val isCasting by (activePlaybackManager?.castBridge?.isCasting?.collectAsState() ?: remember { mutableStateOf(false) })
-    val isWebEmbed by (activePlaybackManager?.forceWebEmbedFallback?.collectAsState() ?: remember { mutableStateOf(false) })
-    val videoWidth by (activePlaybackManager?.videoWidth?.collectAsState() ?: remember { mutableStateOf(0) })
-    val videoHeight by (activePlaybackManager?.videoHeight?.collectAsState() ?: remember { mutableStateOf(0) })
+    val emptyBoolFlow = remember { MutableStateFlow(false) }
+    val emptyIntFlow = remember { MutableStateFlow(0) }
+    val isPlaying by (activePlaybackManager?.isPlaying ?: emptyBoolFlow).collectAsState()
+    val isCasting by (activePlaybackManager?.castBridge?.isCasting ?: emptyBoolFlow).collectAsState()
+    val isWebEmbed by (activePlaybackManager?.forceWebEmbedFallback ?: emptyBoolFlow).collectAsState()
+    val videoWidth by (activePlaybackManager?.videoWidth ?: emptyIntFlow).collectAsState()
+    val videoHeight by (activePlaybackManager?.videoHeight ?: emptyIntFlow).collectAsState()
     var playerSourceRect by remember { mutableStateOf<Rect?>(null) }
 
     val activeMediaRef = activePlaybackMedia

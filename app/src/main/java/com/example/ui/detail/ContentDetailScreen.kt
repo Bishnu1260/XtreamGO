@@ -1356,7 +1356,10 @@ fun ContentDetailScreen(
                                 .testTag("detail_cast_row"),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            itemsIndexed(displayCastMembers) { idx, actor ->
+                            itemsIndexed(
+                                items = displayCastMembers,
+                                key = { idx, actor -> "cast_${actor.name}_$idx" }
+                            ) { idx, actor ->
                                 Surface(
                                     modifier = Modifier
                                         .width(116.dp)
@@ -1483,7 +1486,10 @@ fun ContentDetailScreen(
                                 .testTag("detail_videos_row"),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            itemsIndexed(media.relatedVideos) { idx, video ->
+                            itemsIndexed(
+                                items = media.relatedVideos,
+                                key = { idx, video -> "relvid_${video.id}_$idx" }
+                            ) { idx, video ->
                                 val isCurrentlyPlaying = activeTrailer?.id == video.id
                                 Surface(
                                     modifier = Modifier
@@ -1800,7 +1806,10 @@ fun ContentDetailScreen(
                                     .testTag("detail_related_row"),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                itemsIndexed(visibleRelatedContent) { idx, rel ->
+                                itemsIndexed(
+                                    items = visibleRelatedContent,
+                                    key = { idx, rel -> "rel_${rel.id}_$idx" }
+                                ) { idx, rel ->
                                     val relPosterCandidate = rel.posterUrl.ifBlank { rel.backdropUrl }
                                     val relPosterResolved = remember(relPosterCandidate) {
                                         MediaUrlResolver.resolveDirectImageUrl(relPosterCandidate)

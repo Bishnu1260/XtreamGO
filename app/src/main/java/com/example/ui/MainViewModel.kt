@@ -33,6 +33,7 @@ import com.example.data.model.WatchHistory
 import com.example.util.ExternalLaunchOutcome
 import com.example.util.PlaybackRouter
 import com.example.data.remote.TmdbAutoFillResult
+import com.example.data.remote.TmdbSearchMatch
 import com.example.data.remote.TmdbCastRepository
 import com.example.data.repository.AppUserDirectoryEntry
 import com.example.data.repository.AuthRepository
@@ -1809,12 +1810,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         continue
                     }
 
+                    val safeTarget = targetItem ?: continue
                     val res = try {
                         kotlinx.coroutines.withTimeoutOrNull(8000L) {
-                            if (targetItem!!.isLive || targetItem.type == MediaType.LIVE_TV || isLive) {
-                                firestoreRepository.upsertLiveChannel(targetItem, isDeleted = isDelete)
+                            if (safeTarget.isLive || safeTarget.type == MediaType.LIVE_TV || isLive) {
+                                firestoreRepository.upsertLiveChannel(safeTarget, isDeleted = isDelete)
                             } else {
-                                firestoreRepository.upsertCatalogItem(targetItem, isDeleted = isDelete)
+                                firestoreRepository.upsertCatalogItem(safeTarget, isDeleted = isDelete)
                             }
                         } ?: Result.failure(IllegalStateException("timeout"))
                     } catch (t: Throwable) {
@@ -2330,6 +2332,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return tmdbCastRepository.fetchCastAndInfoByTitle(title, mediaType)
     }
 
+    suspend fun searchTmdbMatchesForTitle(
+        title: String,
+        mediaType: MediaType
+    ): List<TmdbSearchMatch> {
+        if (!_isDeviceOnline.value) return emptyList()
+        return tmdbCastRepository.searchMatchesByTitle(title, mediaType)
+    }
+
+    suspend fun fetchTmdbAutoFillForMatch(
+        match: TmdbSearchMatch
+    ): TmdbAutoFillResult? {
+        if (!_isDeviceOnline.value) return null
+        return tmdbCastRepository.fetchFullAutoFillByMatch(match)
+    }
+
     // Admin Content Management Actions (Room local persistence + Google Cloud / Firestore sync)
     fun adminSaveMedia(
         item: MediaItem,
@@ -2344,10 +2361,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             val cleanedCastMembers = item.castMembers
                 .filter { it.name.isNotBlank() }
+                .distinctBy { it.name.trim().lowercase() }
                 .map { member ->
                     member.copy(
-                        name = member.name.trim(),
-                        role = member.role.trim(),
+                        name = member.name.trim().take(120),
+                        role = member.role.trim().take(160),
                         imageUrl = com.example.util.MediaUrlResolver.normalizeUriOrPath(member.imageUrl)
                     )
                 }
@@ -2371,8 +2389,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 fallbackUrl = normalizedFallback,
                 cast = mergedCastNames,
                 castMembers = cleanedCastMembers,
-                episodes = normalizedEpisodes,
-                categories = item.categories.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
+                episodes = normalizedEpisodes.take(100),
+                categories = item.categories.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(15),
                 pinSection = item.pinSection.ifBlank { "HERO" },
                 pinOrder = item.pinOrder.coerceAtLeast(0),
                 createdAtMs = if (item.createdAtMs > 0L) item.createdAtMs else nowMs,

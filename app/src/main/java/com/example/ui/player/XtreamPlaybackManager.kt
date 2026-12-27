@@ -1030,8 +1030,8 @@ class XtreamPlaybackManager(
                 _isBuffering.value = !isLocalMediaSource(initialUrl)
                 _streamError.value = null
                 try {
-                    if (castBridge.isCasting.value && castBridge.castPlayer != null) {
-                        val cp = castBridge.castPlayer!!
+                    val cp = castBridge.castPlayer
+                    if (castBridge.isCasting.value && cp != null) {
                         val castItem = CastMediaItemBuilder.buildCastMediaItem(
                             url = initialUrl,
                             title = media.title,

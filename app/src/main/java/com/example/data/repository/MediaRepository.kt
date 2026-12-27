@@ -1244,8 +1244,9 @@ class MediaRepository(
                 val persistedDeletedTs = HashMap<String, Long>(_deletedTimestamps.value)
                 for (delId in expiredLocalIds) {
                     val ts = (deletedFromRemoteTs[delId] ?: 0L).coerceAtLeast(now)
-                    persistedDeletedTs[delId] = maxOf(persistedDeletedTs[delId] ?: 0L, ts)
-                    remoteIdsToPersistDeleted[delId] = persistedDeletedTs[delId]!!
+                    val mergedTs = maxOf(persistedDeletedTs[delId] ?: 0L, ts)
+                    persistedDeletedTs[delId] = mergedTs
+                    remoteIdsToPersistDeleted[delId] = mergedTs
                     readdedItemTimestamps.remove(delId)
                 }
                 _deletedIds.value = _deletedIds.value + expiredLocalIds

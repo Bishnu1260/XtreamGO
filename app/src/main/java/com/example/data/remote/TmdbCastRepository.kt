@@ -30,7 +30,9 @@ data class TmdbSearchMatch(
     val posterUrl: String,
     val backdropUrl: String,
     val overview: String,
-    val rating: Double?
+    val rating: Double?,
+    val releaseDate: String = "",
+    val originalLanguage: String = ""
 )
 
 data class TmdbAutoFillResult(
@@ -81,6 +83,9 @@ class TmdbCastRepository(
 
     @Volatile
     var testAutoFillOverride: (suspend (String, MediaType) -> TmdbAutoFillResult?)? = null
+
+    @Volatile
+    var testSearchMatchesOverride: (suspend (String, MediaType) -> List<TmdbSearchMatch>)? = null
 
     @Volatile
     var testTrendingOverride: (suspend (Int) -> Result<List<MediaItem>>)? = null
@@ -299,9 +304,15 @@ class TmdbCastRepository(
             return "https://www.themoviedb.org/$normalizedKind/$tmdbId/watch"
         }
 
-        fun parseSearchMatchJson(rawJson: String, defaultKind: String): TmdbSearchMatch? {
-            val root = parseJsonObjectMap(rawJson) ?: return null
+        fun parseSearchMatchesJson(
+            rawJson: String,
+            defaultKind: String,
+            limit: Int = 20
+        ): List<TmdbSearchMatch> {
+            val root = parseJsonObjectMap(rawJson) ?: return emptyList()
             val results = root.objList("results")
+            val matches = mutableListOf<TmdbSearchMatch>()
+            val seenKeys = mutableSetOf<String>()
             for (item in results) {
                 val rawKind = item.str("media_type").lowercase()
                 if (rawKind == "person") continue
@@ -311,6 +322,8 @@ class TmdbCastRepository(
                 }
                 val tmdbId = item.intVal("id", -1)
                 if (tmdbId <= 0) continue
+                val key = "${kind}_$tmdbId"
+                if (!seenKeys.add(key)) continue
 
                 val matchedTitle = item.str("title")
                     .ifBlank { item.str("name") }
@@ -339,18 +352,27 @@ class TmdbCastRepository(
                     .takeIf { !it.isNaN() && it > 0.0 }
                     ?.let { (kotlin.math.round(it * 10.0) / 10.0).coerceIn(1.0, 10.0) }
 
-                return TmdbSearchMatch(
-                    tmdbId = tmdbId,
-                    resolvedMediaKind = kind,
-                    matchedTitle = matchedTitle,
-                    releaseYear = releaseYear,
-                    posterUrl = posterUrl,
-                    backdropUrl = backdropUrl,
-                    overview = overview,
-                    rating = voteAverage
+                matches.add(
+                    TmdbSearchMatch(
+                        tmdbId = tmdbId,
+                        resolvedMediaKind = kind,
+                        matchedTitle = matchedTitle,
+                        releaseYear = releaseYear,
+                        posterUrl = posterUrl,
+                        backdropUrl = backdropUrl,
+                        overview = overview,
+                        rating = voteAverage,
+                        releaseDate = rawDate,
+                        originalLanguage = origLang
+                    )
                 )
+                if (matches.size >= limit) break
             }
-            return null
+            return matches
+        }
+
+        fun parseSearchMatchJson(rawJson: String, defaultKind: String): TmdbSearchMatch? {
+            return parseSearchMatchesJson(rawJson, defaultKind, limit = 1).firstOrNull()
         }
 
         private fun mapMediaObj(obj: Map<*, *>, forcedKind: String? = null): MediaItem? {
@@ -1389,29 +1411,46 @@ class TmdbCastRepository(
         }
     }
 
-    suspend fun fetchCastAndInfoByTitle(
+    suspend fun searchMatchesByTitle(
         rawTitle: String,
-        mediaType: MediaType
-    ): TmdbAutoFillResult? = withContext(Dispatchers.IO) {
+        mediaType: MediaType,
+        limit: Int = 20
+    ): List<TmdbSearchMatch> = withContext(Dispatchers.IO) {
         val cleanTitle = rawTitle.trim()
-        if (cleanTitle.length < 2) return@withContext null
+        if (cleanTitle.length < 2) return@withContext emptyList()
 
+        testSearchMatchesOverride?.let { override ->
+            return@withContext override(cleanTitle, mediaType).take(limit)
+        }
         testAutoFillOverride?.let { override ->
-            return@withContext override(cleanTitle, mediaType)
+            val single = override(cleanTitle, mediaType) ?: return@withContext emptyList()
+            return@withContext listOf(
+                TmdbSearchMatch(
+                    tmdbId = single.tmdbId,
+                    resolvedMediaKind = single.mediaKind.ifBlank { "movie" },
+                    matchedTitle = single.matchedTitle,
+                    releaseYear = single.releaseYear,
+                    posterUrl = single.posterUrl,
+                    backdropUrl = single.backdropUrl,
+                    overview = single.overview,
+                    rating = single.rating,
+                    releaseDate = single.releaseDate,
+                    originalLanguage = single.language
+                )
+            )
         }
 
         val (apiKey, accessToken) = resolveCredentials()
         if (apiKey.isBlank() && accessToken.isBlank()) {
-            return@withContext null
+            return@withContext emptyList()
         }
 
         val searchKinds = when (mediaType) {
             MediaType.SHORT_DRAMA -> listOf("tv", "movie", "multi")
             MediaType.MOVIE -> listOf("movie", "tv", "multi")
-            MediaType.LIVE_TV -> return@withContext null
+            MediaType.LIVE_TV -> return@withContext emptyList()
         }
 
-        var matched: TmdbSearchMatch? = null
         val encodedQuery = try {
             URLEncoder.encode(cleanTitle, "UTF-8")
         } catch (_: Throwable) {
@@ -1425,23 +1464,49 @@ class TmdbCastRepository(
                 apiKey = apiKey
             )
             val body = executeGet(queryUrl, accessToken) ?: continue
-            val candidate = parseSearchMatchJson(
+            val candidates = parseSearchMatchesJson(
                 rawJson = body,
-                defaultKind = if (kind == "tv") "tv" else "movie"
+                defaultKind = if (kind == "tv") "tv" else "movie",
+                limit = limit
             )
-            if (candidate != null) {
-                matched = candidate
-                break
+            if (candidates.isNotEmpty()) {
+                val normalizedQuery = cleanTitle.lowercase(Locale.ROOT)
+                return@withContext candidates.sortedBy { candidate ->
+                    val candidateTitle = candidate.matchedTitle.trim().lowercase(Locale.ROOT)
+                    when {
+                        candidateTitle == normalizedQuery -> 0
+                        candidateTitle.startsWith(normalizedQuery) -> 1
+                        else -> 2
+                    }
+                }
             }
         }
+        emptyList()
+    }
 
-        val hit = matched ?: return@withContext null
-        val kindPath = if (hit.resolvedMediaKind.equals("tv", ignoreCase = true)) "tv" else "movie"
+    suspend fun fetchFullAutoFillByMatch(match: TmdbSearchMatch): TmdbAutoFillResult? = withContext(Dispatchers.IO) {
+        if (match.tmdbId <= 0) return@withContext null
+
+        testAutoFillOverride?.let { override ->
+            val mt = if (match.resolvedMediaKind.equals("tv", ignoreCase = true)) {
+                MediaType.SHORT_DRAMA
+            } else {
+                MediaType.MOVIE
+            }
+            return@withContext override(match.matchedTitle, mt)
+        }
+
+        val (apiKey, accessToken) = resolveCredentials()
+        if (apiKey.isBlank() && accessToken.isBlank()) {
+            return@withContext null
+        }
+
+        val kindPath = if (match.resolvedMediaKind.equals("tv", ignoreCase = true)) "tv" else "movie"
 
         coroutineScope {
             val detailDeferred = async {
                 val detailUrl = buildAuthorizedUrl(
-                    path = "/$kindPath/${hit.tmdbId}",
+                    path = "/$kindPath/${match.tmdbId}",
                     extraParams = "language=en-US&append_to_response=images&include_image_language=null,en",
                     apiKey = apiKey
                 )
@@ -1449,7 +1514,7 @@ class TmdbCastRepository(
             }
             val creditsDeferred = async {
                 val creditsUrl = buildAuthorizedUrl(
-                    path = "/$kindPath/${hit.tmdbId}/credits",
+                    path = "/$kindPath/${match.tmdbId}/credits",
                     extraParams = "language=en-US",
                     apiKey = apiKey
                 )
@@ -1457,7 +1522,7 @@ class TmdbCastRepository(
             }
             val videosDeferred = async {
                 val videosUrl = buildAuthorizedUrl(
-                    path = "/$kindPath/${hit.tmdbId}/videos",
+                    path = "/$kindPath/${match.tmdbId}/videos",
                     extraParams = "language=en-US",
                     apiKey = apiKey
                 )
@@ -1485,24 +1550,42 @@ class TmdbCastRepository(
                 .take(5)
 
             TmdbAutoFillResult(
-                tmdbId = hit.tmdbId,
-                matchedTitle = detailPayload?.title?.ifBlank { hit.matchedTitle } ?: hit.matchedTitle,
-                releaseYear = detailPayload?.releaseYear?.ifBlank { hit.releaseYear } ?: hit.releaseYear,
-                posterUrl = detailPayload?.posterUrl?.ifBlank { hit.posterUrl } ?: hit.posterUrl,
-                backdropUrl = detailPayload?.backdropUrl?.ifBlank { hit.backdropUrl } ?: hit.backdropUrl,
-                overview = detailPayload?.overview?.ifBlank { hit.overview } ?: hit.overview,
-                rating = detailPayload?.rating ?: hit.rating,
+                tmdbId = match.tmdbId,
+                matchedTitle = detailPayload?.title?.ifBlank { match.matchedTitle } ?: match.matchedTitle,
+                releaseYear = detailPayload?.releaseYear?.ifBlank { match.releaseYear } ?: match.releaseYear,
+                posterUrl = detailPayload?.posterUrl?.ifBlank { match.posterUrl } ?: match.posterUrl,
+                backdropUrl = detailPayload?.backdropUrl?.ifBlank { match.backdropUrl } ?: match.backdropUrl,
+                overview = detailPayload?.overview?.ifBlank { match.overview } ?: match.overview,
+                rating = detailPayload?.rating ?: match.rating,
                 castMembers = castMembers,
-                releaseDate = detailPayload?.releaseDate?.ifBlank { hit.releaseYear } ?: hit.releaseYear,
+                releaseDate = detailPayload?.releaseDate?.ifBlank { match.releaseDate.ifBlank { match.releaseYear } }
+                    ?: match.releaseDate.ifBlank { match.releaseYear },
                 duration = detailPayload?.runtimeFormatted.orEmpty(),
                 director = resolvedDirectors,
                 producers = resolvedProducers,
-                language = detailPayload?.language.orEmpty(),
+                language = detailPayload?.language?.ifBlank { formatLanguageName(match.originalLanguage) }
+                    ?: if (match.originalLanguage.isNotBlank()) formatLanguageName(match.originalLanguage) else "",
                 genres = detailPayload?.genres.orEmpty(),
                 mediaKind = kindPath,
                 relatedVideos = relatedVideos
             )
         }
+    }
+
+    suspend fun fetchCastAndInfoByTitle(
+        rawTitle: String,
+        mediaType: MediaType
+    ): TmdbAutoFillResult? = withContext(Dispatchers.IO) {
+        val cleanTitle = rawTitle.trim()
+        if (cleanTitle.length < 2) return@withContext null
+
+        testAutoFillOverride?.let { override ->
+            return@withContext override(cleanTitle, mediaType)
+        }
+
+        val hit = searchMatchesByTitle(cleanTitle, mediaType, limit = 1).firstOrNull()
+            ?: return@withContext null
+        fetchFullAutoFillByMatch(hit)
     }
 
     private fun buildAuthorizedUrl(

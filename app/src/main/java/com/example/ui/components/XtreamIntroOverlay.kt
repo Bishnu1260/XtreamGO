@@ -178,6 +178,7 @@ fun XtreamIntroOverlay(
 
         // Layer 1: Atmospheric warm obsidian-to-gold halo + subtle floating golden embers (no rings!)
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 1f || size.height <= 1f) return@Canvas
             val p = progressState.floatValue
             val cx = size.width * 0.5f
             val cy = size.height * 0.5f + with(density) { logoVerticalOffset.toPx() }
@@ -208,19 +209,21 @@ fun XtreamIntroOverlay(
                 val flareFade = sin(flareP * PI.toFloat())
                 val flareW = minDim * 0.78f * easeOutQuart(flareP)
                 val flareH = 2.5.dp.toPx()
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        0.0f to Color.Transparent,
-                        0.32f to IntroAntiqueGold.copy(alpha = 0.22f * flareFade),
-                        0.50f to IntroChampagne.copy(alpha = 0.58f * flareFade),
-                        0.68f to IntroAntiqueGold.copy(alpha = 0.22f * flareFade),
-                        1.0f to Color.Transparent,
-                        startX = cx - flareW / 2f,
-                        endX = cx + flareW / 2f
-                    ),
-                    topLeft = Offset(cx - flareW / 2f, cy - flareH / 2f),
-                    size = Size(flareW, flareH)
-                )
+                if (flareW > 1f) {
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            0.0f to Color.Transparent,
+                            0.32f to IntroAntiqueGold.copy(alpha = 0.22f * flareFade),
+                            0.50f to IntroChampagne.copy(alpha = 0.58f * flareFade),
+                            0.68f to IntroAntiqueGold.copy(alpha = 0.22f * flareFade),
+                            1.0f to Color.Transparent,
+                            startX = cx - flareW / 2f,
+                            endX = cx + flareW / 2f
+                        ),
+                        topLeft = Offset(cx - flareW / 2f, cy - flareH / 2f),
+                        size = Size(flareW, flareH)
+                    )
+                }
             }
 
             // Ultra-fine golden dust embers drifting gently outward
@@ -283,6 +286,7 @@ fun XtreamIntroOverlay(
                     .clip(RoundedCornerShape(28.dp))
                     .drawWithContent {
                         drawContent()
+                        if (size.width <= 1f || size.height <= 1f) return@drawWithContent
 
                         // Diagonal champagne-gold specular sheen sweeping across the emblem after lock-in
                         val p = progressState.floatValue
@@ -311,7 +315,7 @@ fun XtreamIntroOverlay(
                                 0.90f to Color.White.copy(alpha = 0.18f),
                                 1.00f to Color.Transparent,
                                 center = Offset(size.width / 2f, size.height / 2f),
-                                radius = size.minDimension * 0.56f
+                                radius = (size.minDimension * 0.56f).coerceAtLeast(1f)
                             ),
                             blendMode = BlendMode.DstIn
                         )
@@ -369,18 +373,19 @@ fun XtreamIntroOverlay(
                         compositingStrategy = CompositingStrategy.Offscreen
                     }
                     .drawWithContent {
+                        drawContent()
+                        if (size.width <= 1f || size.height <= 1f) return@drawWithContent
                         val wp = ((progressState.floatValue - 0.43f) / 0.19f).coerceIn(0f, 1f)
                         val e = easeInOutCubic(wp)
                         val clipRight = size.width * e
                         val feather = 22.dp.toPx()
-                        drawContent()
+                        val s1 = ((clipRight - feather).coerceAtLeast(0f) / size.width).coerceIn(0.01f, 0.98f)
+                        val s2 = maxOf(s1 + 0.005f, (clipRight / size.width)).coerceAtMost(0.999f)
                         drawRect(
                             brush = Brush.horizontalGradient(
                                 0.00f to Color.White,
-                                ((clipRight - feather).coerceAtLeast(0f) / size.width.coerceAtLeast(1f))
-                                    .coerceIn(0.01f, 0.98f) to Color.White,
-                                (clipRight / size.width.coerceAtLeast(1f))
-                                    .coerceIn(0.02f, 0.999f) to Color.Transparent,
+                                s1 to Color.White,
+                                s2 to Color.Transparent,
                                 1.00f to Color.Transparent
                             ),
                             blendMode = BlendMode.DstIn
@@ -422,18 +427,19 @@ fun XtreamIntroOverlay(
                         compositingStrategy = CompositingStrategy.Offscreen
                     }
                     .drawWithContent {
+                        drawContent()
+                        if (size.width <= 1f || size.height <= 1f) return@drawWithContent
                         val tp = ((progressState.floatValue - 0.57f) / 0.23f).coerceIn(0f, 1f)
                         val e = easeInOutCubic(tp)
                         val clipRight = size.width * e
                         val feather = 20.dp.toPx()
-                        drawContent()
+                        val s1 = ((clipRight - feather).coerceAtLeast(0f) / size.width).coerceIn(0.01f, 0.98f)
+                        val s2 = maxOf(s1 + 0.005f, (clipRight / size.width)).coerceAtMost(0.999f)
                         drawRect(
                             brush = Brush.horizontalGradient(
                                 0.00f to Color.White,
-                                ((clipRight - feather).coerceAtLeast(0f) / size.width.coerceAtLeast(1f))
-                                    .coerceIn(0.01f, 0.98f) to Color.White,
-                                (clipRight / size.width.coerceAtLeast(1f))
-                                    .coerceIn(0.02f, 0.999f) to Color.Transparent,
+                                s1 to Color.White,
+                                s2 to Color.Transparent,
                                 1.00f to Color.Transparent
                             ),
                             blendMode = BlendMode.DstIn

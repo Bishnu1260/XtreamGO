@@ -488,6 +488,7 @@ class FirestoreRepository(
             }
             val castMembersPayload = item.castMembers
                 .filter { it.name.isNotBlank() }
+                .distinctBy { it.name.trim().lowercase() }
                 .map { member ->
                     hashMapOf<String, Any>(
                         "name" to member.name.trim().take(120),
@@ -853,7 +854,7 @@ class FirestoreRepository(
                 val actorRole = (map["role"] as? String)?.trim().orEmpty()
                 val actorImg = (map["imageUrl"] as? String)?.trim().orEmpty()
                 CastMember(name = actorName, role = actorRole, imageUrl = actorImg)
-            }.orEmpty()
+            }?.distinctBy { it.name.lowercase() }.orEmpty()
             val rawCast = (doc.get("cast") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
             val cast = (rawCast + parsedCastMembers.map { it.name })
                 .map { it.trim() }

@@ -407,7 +407,7 @@ els.vodForm.addEventListener("submit", async (e) => {
     genres: genres.slice(0, 15),
     categories: selectedCats.slice(0, 15),
     director: els.vodDirector.value.trim().slice(0, 240),
-    cast: cast.slice(0, 30),
+    cast: cast,
     videoUrl: els.vodVideoUrl.value.trim().slice(0, 2048),
     sourceType: els.vodSourceType.value,
     externalPackageName: els.vodExternalPkg.value.trim().slice(0, 200),

@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -29,12 +31,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +56,8 @@ import com.example.data.model.MediaType
 import com.example.data.model.RelatedVideo
 import com.example.data.model.VideoSourceType
 import com.example.data.remote.TmdbAutoFillResult
+import com.example.data.remote.TmdbCastRepository
+import com.example.data.remote.TmdbSearchMatch
 import com.example.data.repository.AppUserDirectoryEntry
 import com.example.ui.MainViewModel
 import com.example.ui.Screen
@@ -75,6 +82,7 @@ enum class AdminTab {
 @Composable
 fun AdminContent(viewModel: MainViewModel) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val allCatalogItems by viewModel.mediaRepository.allCatalogFlow.collectAsState()
     val trendingItems by viewModel.mediaRepository.trendingFlow.collectAsState()
@@ -133,6 +141,14 @@ fun AdminContent(viewModel: MainViewModel) {
     var isFetchingTmdbCast by remember { mutableStateOf(false) }
     var tmdbAutoFillNote by remember { mutableStateOf<String?>(null) }
     var tmdbMatchedResult by remember { mutableStateOf<TmdbAutoFillResult?>(null) }
+    var tmdbSearchCandidates by remember { mutableStateOf<List<TmdbSearchMatch>>(emptyList()) }
+    var showTmdbMatchPicker by remember { mutableStateOf(false) }
+    var tmdbPickerTitleQuery by remember { mutableStateOf("") }
+    var selectedTmdbMatchKey by remember { mutableStateOf<String?>(null) }
+    var lastCandidateSearchSig by remember { mutableStateOf("") }
+    var isTitleFieldFocused by remember { mutableStateOf(false) }
+    var hasEditedTitleSinceFocus by remember { mutableStateOf(false) }
+    var titleCompleteTrigger by remember { mutableIntStateOf(0) }
     var suppressAutoTmdbTitle by remember { mutableStateOf(initialDraft.suppressAutoTmdbTitle) }
     var manualTmdbTrigger by remember { mutableIntStateOf(0) }
     var showAddActorDialog by remember { mutableStateOf(false) }
@@ -242,12 +258,178 @@ fun AdminContent(viewModel: MainViewModel) {
         newAnnouncementActive = announcement.active
     }
 
-    // Automatic metadata lookup (Poster, Length, Director, Producers, Language, Actors, Trailers) — online only
+    fun applyTmdbAutoFillResult(
+        fetched: TmdbAutoFillResult,
+        cleanTitle: String,
+        forceOverwrite: Boolean
+    ) {
+        tmdbMatchedResult = fetched
+        val isManualOrNewLookup = forceOverwrite ||
+            manualTmdbTrigger > 0 ||
+            !lastAutoFilledSignature.equals("${cleanTitle.lowercase()}_${selectedMediaType.name}", ignoreCase = true)
+        lastAutoFilledSignature = "${cleanTitle.lowercase()}_${selectedMediaType.name}"
+
+        if (fetched.tmdbId > 0) {
+            mediaTmdbId = fetched.tmdbId
+        }
+        if (fetched.mediaKind.isNotBlank()) {
+            mediaKind = fetched.mediaKind
+        }
+        if (fetched.castMembers.isNotEmpty() || forceOverwrite) {
+            val distinctCast = fetched.castMembers.distinctBy { it.name.trim().lowercase() }
+            castMembers = distinctCast
+            mediaCast = distinctCast.joinToString(", ") { it.name }
+        }
+        if (fetched.posterUrl.isNotBlank() &&
+            (mediaPosterUrl.isBlank() || mediaPosterUrl == lastAutoPosterUrl || manualTmdbTrigger > 0 || forceOverwrite)
+        ) {
+            mediaPosterUrl = fetched.posterUrl
+            lastAutoPosterUrl = fetched.posterUrl
+            selectedPosterInfo = "Auto-detected poster"
+        }
+        if (fetched.backdropUrl.isNotBlank() && (mediaBackdropUrl.isBlank() || isManualOrNewLookup)) {
+            mediaBackdropUrl = fetched.backdropUrl
+        }
+        if (fetched.duration.isNotBlank() &&
+            (mediaDuration.isBlank() || mediaDuration == "2h 15m" || isManualOrNewLookup)
+        ) {
+            mediaDuration = fetched.duration
+        }
+        if (fetched.director.isNotBlank() && (mediaDirector.isBlank() || isManualOrNewLookup)) {
+            mediaDirector = fetched.director
+        } else if (forceOverwrite) {
+            mediaDirector = ""
+        }
+        if (fetched.producers.isNotEmpty() && (mediaProducers.isBlank() || isManualOrNewLookup)) {
+            mediaProducers = fetched.producers.joinToString(", ")
+        } else if (forceOverwrite) {
+            mediaProducers = ""
+        }
+        if (fetched.language.isNotBlank() && (mediaLanguage.isBlank() || isManualOrNewLookup)) {
+            mediaLanguage = fetched.language
+        }
+        if (fetched.releaseDate.isNotBlank() && (mediaReleaseDate.isBlank() || isManualOrNewLookup)) {
+            mediaReleaseDate = fetched.releaseDate
+        }
+        if (fetched.releaseYear.isNotBlank() && (mediaYear == "2026" || mediaYear.isBlank() || isManualOrNewLookup)) {
+            mediaYear = fetched.releaseYear
+        }
+        if (fetched.rating != null && (mediaRating == "9.2" || mediaRating.isBlank() || isManualOrNewLookup)) {
+            mediaRating = fetched.rating.toString()
+        }
+        if (fetched.genres.isNotEmpty() && (mediaGenres == "Action, Thriller" || mediaGenres.isBlank() || isManualOrNewLookup)) {
+            mediaGenres = fetched.genres.joinToString(", ")
+        }
+        if (fetched.overview.isNotBlank() && (mediaSynopsis.isBlank() || isManualOrNewLookup)) {
+            mediaSynopsis = fetched.overview
+        }
+        if (fetched.relatedVideos.isNotEmpty() || forceOverwrite) {
+            mediaRelatedVideos = fetched.relatedVideos
+        }
+
+        val summaryParts = buildList {
+            if (fetched.releaseYear.isNotBlank()) add(fetched.releaseYear)
+            if (fetched.duration.isNotBlank()) add(fetched.duration)
+            if (fetched.director.isNotBlank()) add("Dir: ${fetched.director}")
+            if (fetched.castMembers.isNotEmpty()) add("${fetched.castMembers.size} Actors")
+        }
+        tmdbAutoFillNote = if (summaryParts.isNotEmpty()) {
+            "Auto-detected (${fetched.matchedTitle}): ${summaryParts.joinToString(" • ")}"
+        } else {
+            "Matched '${fetched.matchedTitle}'"
+        }
+    }
+
+    suspend fun handleTmdbMatchesOutcome(
+        matches: List<TmdbSearchMatch>,
+        cleanTitle: String,
+        expectedSig: String,
+        titleCompleted: Boolean,
+        forceOverwrite: Boolean
+    ) {
+        val normalizedQuery = normalizeTmdbTitleForMatch(cleanTitle)
+        val exactMatches = matches.filter {
+            normalizeTmdbTitleForMatch(it.matchedTitle) == normalizedQuery
+        }
+
+        when {
+            matches.isEmpty() -> {
+                isFetchingTmdbCast = false
+                tmdbSearchCandidates = emptyList()
+                lastCandidateSearchSig = expectedSig
+                showTmdbMatchPicker = false
+                tmdbMatchedResult = null
+                tmdbAutoFillNote = if (titleCompleted) {
+                    "No TMDB match found for '$cleanTitle'"
+                } else {
+                    null
+                }
+            }
+            exactMatches.size == 1 || (exactMatches.isEmpty() && matches.size == 1) -> {
+                val singleMatch = exactMatches.firstOrNull() ?: matches.first()
+                tmdbSearchCandidates = matches
+                tmdbPickerTitleQuery = cleanTitle
+                lastCandidateSearchSig = expectedSig
+                showTmdbMatchPicker = false
+                val targetKey = "${singleMatch.resolvedMediaKind}_${singleMatch.tmdbId}"
+                val alreadyLoadedSame = selectedTmdbMatchKey == targetKey &&
+                    lastAutoFilledSignature.equals(expectedSig, ignoreCase = true) &&
+                    !forceOverwrite
+                if (alreadyLoadedSame) {
+                    isFetchingTmdbCast = false
+                    return
+                }
+                selectedTmdbMatchKey = targetKey
+                val fetched = try {
+                    viewModel.fetchTmdbAutoFillForMatch(singleMatch)
+                } catch (_: Throwable) {
+                    null
+                }
+                isFetchingTmdbCast = false
+                if (fetched != null) {
+                    applyTmdbAutoFillResult(fetched, cleanTitle = cleanTitle, forceOverwrite = forceOverwrite)
+                } else {
+                    tmdbMatchedResult = null
+                    tmdbAutoFillNote = null
+                }
+            }
+            else -> {
+                isFetchingTmdbCast = false
+                tmdbSearchCandidates = matches
+                tmdbPickerTitleQuery = cleanTitle
+                lastCandidateSearchSig = expectedSig
+                lastAutoFilledSignature = expectedSig
+                val sameTitleCount = exactMatches.size
+                tmdbAutoFillNote = if (sameTitleCount >= 2) {
+                    if (titleCompleted) {
+                        "$sameTitleCount movies titled '$cleanTitle' — choose the right one"
+                    } else {
+                        "$sameTitleCount movies titled '$cleanTitle' — finish title & tap Done or Choose"
+                    }
+                } else {
+                    if (titleCompleted) {
+                        "${matches.size} matches found on TMDB — choose the right movie"
+                    } else {
+                        "${matches.size} matches found — finish title & tap Done or Choose"
+                    }
+                }
+                if (titleCompleted) {
+                    showTmdbMatchPicker = true
+                }
+            }
+        }
+    }
+
+    // Quiet background lookup while typing: auto-fills ONLY when a single movie matches the title;
+    // never interrupts typing with a popup dialog until the full title is completed.
     LaunchedEffect(mediaTitle, selectedMediaType, manualTmdbTrigger, isOnline) {
         if (!isOnline) {
             isFetchingTmdbCast = false
             tmdbMatchedResult = null
             tmdbAutoFillNote = null
+            tmdbSearchCandidates = emptyList()
+            lastCandidateSearchSig = ""
+            showTmdbMatchPicker = false
             return@LaunchedEffect
         }
         val cleanTitle = mediaTitle.trim()
@@ -255,6 +437,9 @@ fun AdminContent(viewModel: MainViewModel) {
             isFetchingTmdbCast = false
             tmdbMatchedResult = null
             tmdbAutoFillNote = null
+            tmdbSearchCandidates = emptyList()
+            lastCandidateSearchSig = ""
+            showTmdbMatchPicker = false
             return@LaunchedEffect
         }
         val suppressed = suppressAutoTmdbTitle
@@ -266,87 +451,50 @@ fun AdminContent(viewModel: MainViewModel) {
             return@LaunchedEffect
         }
         suppressAutoTmdbTitle = null
-        delay(420L)
+        val isManual = manualTmdbTrigger > 0
+        if (!isManual) {
+            delay(650L)
+        }
         isFetchingTmdbCast = true
-        val fetched = try {
-            viewModel.fetchTmdbCastForTitle(cleanTitle, selectedMediaType)
+        val matches = try {
+            viewModel.searchTmdbMatchesForTitle(cleanTitle, selectedMediaType)
         } catch (_: Throwable) {
-            null
+            emptyList()
         }
-        isFetchingTmdbCast = false
-        if (fetched != null) {
-            tmdbMatchedResult = fetched
-            val isManualOrNewLookup = manualTmdbTrigger > 0 ||
-                !lastAutoFilledSignature.equals("${cleanTitle.lowercase()}_${selectedMediaType.name}", ignoreCase = true)
-            lastAutoFilledSignature = "${cleanTitle.lowercase()}_${selectedMediaType.name}"
+        handleTmdbMatchesOutcome(
+            matches = matches,
+            cleanTitle = cleanTitle,
+            expectedSig = expectedSig,
+            titleCompleted = isManual || !isTitleFieldFocused,
+            forceOverwrite = isManual
+        )
+    }
 
-            if (fetched.tmdbId > 0) {
-                mediaTmdbId = fetched.tmdbId
-            }
-            if (fetched.mediaKind.isNotBlank()) {
-                mediaKind = fetched.mediaKind
-            }
-            if (fetched.castMembers.isNotEmpty()) {
-                castMembers = fetched.castMembers
-                mediaCast = fetched.castMembers.joinToString(", ") { it.name }
-            }
-            if (fetched.posterUrl.isNotBlank() &&
-                (mediaPosterUrl.isBlank() || mediaPosterUrl == lastAutoPosterUrl || manualTmdbTrigger > 0)
-            ) {
-                mediaPosterUrl = fetched.posterUrl
-                lastAutoPosterUrl = fetched.posterUrl
-                selectedPosterInfo = "Auto-detected poster"
-            }
-            if (fetched.backdropUrl.isNotBlank() && (mediaBackdropUrl.isBlank() || isManualOrNewLookup)) {
-                mediaBackdropUrl = fetched.backdropUrl
-            }
-            if (fetched.duration.isNotBlank() &&
-                (mediaDuration.isBlank() || mediaDuration == "2h 15m" || isManualOrNewLookup)
-            ) {
-                mediaDuration = fetched.duration
-            }
-            if (fetched.director.isNotBlank() && (mediaDirector.isBlank() || isManualOrNewLookup)) {
-                mediaDirector = fetched.director
-            }
-            if (fetched.producers.isNotEmpty() && (mediaProducers.isBlank() || isManualOrNewLookup)) {
-                mediaProducers = fetched.producers.joinToString(", ")
-            }
-            if (fetched.language.isNotBlank() && (mediaLanguage.isBlank() || isManualOrNewLookup)) {
-                mediaLanguage = fetched.language
-            }
-            if (fetched.releaseDate.isNotBlank() && (mediaReleaseDate.isBlank() || isManualOrNewLookup)) {
-                mediaReleaseDate = fetched.releaseDate
-            }
-            if (fetched.releaseYear.isNotBlank() && (mediaYear == "2026" || mediaYear.isBlank() || isManualOrNewLookup)) {
-                mediaYear = fetched.releaseYear
-            }
-            if (fetched.rating != null && (mediaRating == "9.2" || mediaRating.isBlank() || isManualOrNewLookup)) {
-                mediaRating = fetched.rating.toString()
-            }
-            if (fetched.genres.isNotEmpty() && (mediaGenres == "Action, Thriller" || mediaGenres.isBlank() || isManualOrNewLookup)) {
-                mediaGenres = fetched.genres.joinToString(", ")
-            }
-            if (fetched.overview.isNotBlank() && (mediaSynopsis.isBlank() || isManualOrNewLookup)) {
-                mediaSynopsis = fetched.overview
-            }
-            if (fetched.relatedVideos.isNotEmpty()) {
-                mediaRelatedVideos = fetched.relatedVideos
-            }
-
-            val summaryParts = buildList {
-                if (fetched.duration.isNotBlank()) add(fetched.duration)
-                if (fetched.director.isNotBlank()) add("Dir: ${fetched.director}")
-                if (fetched.castMembers.isNotEmpty()) add("${fetched.castMembers.size} Actors")
-            }
-            tmdbAutoFillNote = if (summaryParts.isNotEmpty()) {
-                "Auto-detected (${fetched.matchedTitle}): ${summaryParts.joinToString(" • ")}"
-            } else {
-                "Matched '${fetched.matchedTitle}'"
-            }
+    // Fired when Admin finishes the full title (keyboard Search/Done, focus leaves title field, or search icon tapped)
+    LaunchedEffect(titleCompleteTrigger) {
+        if (titleCompleteTrigger == 0) return@LaunchedEffect
+        if (!isOnline) return@LaunchedEffect
+        val cleanTitle = mediaTitle.trim()
+        if (cleanTitle.length < 2) return@LaunchedEffect
+        val expectedSig = "${cleanTitle.lowercase()}_${selectedMediaType.name}"
+        suppressAutoTmdbTitle = null
+        val matches = if (lastCandidateSearchSig.equals(expectedSig, ignoreCase = true) && tmdbSearchCandidates.isNotEmpty()) {
+            tmdbSearchCandidates
         } else {
-            tmdbMatchedResult = null
-            tmdbAutoFillNote = null
+            isFetchingTmdbCast = true
+            try {
+                viewModel.searchTmdbMatchesForTitle(cleanTitle, selectedMediaType)
+            } catch (_: Throwable) {
+                emptyList()
+            }
         }
+        handleTmdbMatchesOutcome(
+            matches = matches,
+            cleanTitle = cleanTitle,
+            expectedSig = expectedSig,
+            titleCompleted = true,
+            forceOverwrite = false
+        )
     }
 
     DisposableEffect(Unit) {
@@ -399,6 +547,12 @@ fun AdminContent(viewModel: MainViewModel) {
         castMembers = emptyList()
         tmdbAutoFillNote = null
         tmdbMatchedResult = null
+        tmdbSearchCandidates = emptyList()
+        showTmdbMatchPicker = false
+        tmdbPickerTitleQuery = ""
+        selectedTmdbMatchKey = null
+        lastCandidateSearchSig = ""
+        hasEditedTitleSinceFocus = false
         showFirstOnHome = true
         selectedCategories = emptyList()
         pinSection = "HERO"
@@ -970,14 +1124,27 @@ fun AdminContent(viewModel: MainViewModel) {
 
                                 OutlinedTextField(
                                     value = mediaTitle,
-                                    onValueChange = { mediaTitle = it },
+                                    onValueChange = {
+                                        mediaTitle = it
+                                        hasEditedTitleSinceFocus = true
+                                    },
                                     label = {
                                         Text(
-                                            if (isOnline) "Content Title (Auto-loads Starring Actors)"
+                                            if (isOnline) "Content Title (Press Done to Search TMDB)"
                                             else "Content Title"
                                         )
                                     },
                                     singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    keyboardActions = KeyboardActions(
+                                        onSearch = {
+                                            hasEditedTitleSinceFocus = false
+                                            focusManager.clearFocus()
+                                            if (isOnline && mediaTitle.trim().length >= 2) {
+                                                titleCompleteTrigger += 1
+                                            }
+                                        }
+                                    ),
                                     trailingIcon = {
                                         if (isOnline && isFetchingTmdbCast) {
                                             CircularProgressIndicator(
@@ -985,11 +1152,36 @@ fun AdminContent(viewModel: MainViewModel) {
                                                 color = XtreamAmber,
                                                 strokeWidth = 2.dp
                                             )
+                                        } else if (isOnline && mediaTitle.trim().length >= 2) {
+                                            IconButton(
+                                                onClick = {
+                                                    hasEditedTitleSinceFocus = false
+                                                    focusManager.clearFocus()
+                                                    titleCompleteTrigger += 1
+                                                },
+                                                modifier = Modifier.testTag("admin_tmdb_title_search_btn")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Search,
+                                                    contentDescription = "Search TMDB for title",
+                                                    tint = XtreamAmber
+                                                )
+                                            }
                                         }
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(bottom = 6.dp)
+                                        .onFocusChanged { focusState ->
+                                            val hadFocus = isTitleFieldFocused
+                                            isTitleFieldFocused = focusState.isFocused
+                                            if (hadFocus && !focusState.isFocused && hasEditedTitleSinceFocus) {
+                                                hasEditedTitleSinceFocus = false
+                                                if (isOnline && mediaTitle.trim().length >= 2) {
+                                                    titleCompleteTrigger += 1
+                                                }
+                                            }
+                                        }
                                         .testTag("admin_media_title_input"),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = XtreamAmber,
@@ -1030,6 +1222,32 @@ fun AdminContent(viewModel: MainViewModel) {
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                        }
+                                        if (tmdbSearchCandidates.size >= 2) {
+                                            val exactCount = remember(tmdbSearchCandidates, tmdbPickerTitleQuery) {
+                                                val norm = normalizeTmdbTitleForMatch(tmdbPickerTitleQuery.ifBlank { mediaTitle })
+                                                tmdbSearchCandidates.count { normalizeTmdbTitleForMatch(it.matchedTitle) == norm }
+                                            }
+                                            val chipCount = if (exactCount >= 2) exactCount else tmdbSearchCandidates.size
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Surface(
+                                                onClick = { showTmdbMatchPicker = true },
+                                                color = XtreamAmber.copy(alpha = 0.22f),
+                                                shape = RoundedCornerShape(8.dp),
+                                                border = BorderStroke(0.9.dp, XtreamAmber.copy(alpha = 0.75f)),
+                                                modifier = Modifier
+                                                    .heightIn(min = 36.dp)
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("admin_choose_tmdb_match_btn")
+                                            ) {
+                                                Text(
+                                                    text = "Choose ($chipCount)",
+                                                    color = XtreamGoldLight,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                                )
+                                            }
                                         }
                                         val match = tmdbMatchedResult
                                         if (match != null && match.posterUrl.isNotBlank() && mediaPosterUrl.isBlank()) {
@@ -1171,7 +1389,10 @@ fun AdminContent(viewModel: MainViewModel) {
                                             LazyRow(
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
-                                                itemsIndexed(castMembers) { idx, actor ->
+                                                itemsIndexed(
+                                                    items = castMembers,
+                                                    key = { idx, actor -> "admin_cast_${actor.name}_$idx" }
+                                                ) { idx, actor ->
                                                     Surface(
                                                         modifier = Modifier
                                                             .width(114.dp)
@@ -2572,10 +2793,10 @@ fun AdminContent(viewModel: MainViewModel) {
                         }
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = filteredCatalogItems,
-                        key = { it.id }
-                    ) { item ->
+                        key = { idx, item -> "admin_cat_${item.id}_$idx" }
+                    ) { _, item ->
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2697,6 +2918,13 @@ fun AdminContent(viewModel: MainViewModel) {
                                             selectedMediaType = item.type
                                             suppressAutoTmdbTitle = item.title.trim()
                                             lastAutoFilledSignature = "${item.title.trim().lowercase()}_${item.type.name}"
+                                            lastCandidateSearchSig = ""
+                                            hasEditedTitleSinceFocus = false
+                                            tmdbSearchCandidates = emptyList()
+                                            showTmdbMatchPicker = false
+                                            selectedTmdbMatchKey = item.tmdbId?.let {
+                                                "${item.mediaKind.ifBlank { "movie" }}_$it"
+                                            }
                                             mediaTitle = item.title
                                             mediaGenres = item.genres.joinToString(", ")
                                             mediaYear = item.year
@@ -2937,10 +3165,10 @@ fun AdminContent(viewModel: MainViewModel) {
                         }
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = adminDownloads,
-                        key = { "admin_dl_${it.id}" }
-                    ) { dl ->
+                        key = { idx, dl -> "admin_dl_${dl.id}_$idx" }
+                    ) { _, dl ->
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -3025,10 +3253,10 @@ fun AdminContent(viewModel: MainViewModel) {
                         }
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = filteredUsers,
-                        key = { it.userId }
-                    ) { user ->
+                        key = { idx, user -> "admin_user_${user.userId}_$idx" }
+                    ) { _, user ->
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -3256,6 +3484,55 @@ fun AdminContent(viewModel: MainViewModel) {
                 mediaSourceType = VideoSourceType.EXTERNAL_APP
                 showInstalledAppsDialog = false
                 statusMessage = "Selected '${appEntry.appName}' (${appEntry.packageName})"
+            }
+        )
+    }
+
+    if (showTmdbMatchPicker && tmdbSearchCandidates.isNotEmpty()) {
+        val pickerQuery = tmdbPickerTitleQuery.ifBlank { mediaTitle.trim() }
+        val hasExactDupes = remember(tmdbSearchCandidates, pickerQuery) {
+            val norm = normalizeTmdbTitleForMatch(pickerQuery)
+            tmdbSearchCandidates.count { normalizeTmdbTitleForMatch(it.matchedTitle) == norm } >= 2
+        }
+        AdminTmdbMatchPickerDialog(
+            queryTitle = pickerQuery,
+            matches = tmdbSearchCandidates,
+            selectedKey = selectedTmdbMatchKey,
+            defaultShowExactOnly = hasExactDupes,
+            onDismiss = { showTmdbMatchPicker = false },
+            onSelect = { chosen ->
+                showTmdbMatchPicker = false
+                selectedTmdbMatchKey = "${chosen.resolvedMediaKind}_${chosen.tmdbId}"
+                val cleanTitle = mediaTitle.trim().ifBlank { chosen.matchedTitle }
+                isFetchingTmdbCast = true
+                tmdbAutoFillNote = "Loading details for '${chosen.matchedTitle}'..."
+                scope.launch {
+                    val fetched = try {
+                        viewModel.fetchTmdbAutoFillForMatch(chosen)
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    isFetchingTmdbCast = false
+                    val resolved = fetched ?: TmdbAutoFillResult(
+                        tmdbId = chosen.tmdbId,
+                        matchedTitle = chosen.matchedTitle,
+                        releaseYear = chosen.releaseYear,
+                        posterUrl = chosen.posterUrl,
+                        backdropUrl = chosen.backdropUrl,
+                        overview = chosen.overview,
+                        rating = chosen.rating,
+                        castMembers = emptyList(),
+                        releaseDate = chosen.releaseDate.ifBlank { chosen.releaseYear },
+                        language = chosen.originalLanguage
+                            .takeIf { it.isNotBlank() }
+                            ?.let { TmdbCastRepository.formatLanguageName(it) }
+                            .orEmpty(),
+                        mediaKind = chosen.resolvedMediaKind
+                    )
+                    applyTmdbAutoFillResult(resolved, cleanTitle = cleanTitle, forceOverwrite = true)
+                    val yearSuffix = if (resolved.releaseYear.isNotBlank()) " (${resolved.releaseYear})" else ""
+                    statusMessage = "Loaded TMDB details for '${resolved.matchedTitle}'$yearSuffix!"
+                }
             }
         )
     }

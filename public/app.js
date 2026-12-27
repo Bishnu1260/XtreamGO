@@ -805,6 +805,35 @@ function stopListeners() {
   state.unsubs = [];
 }
 
+let _renderRafId = 0;
+function scheduleRenderAll() {
+  if (_renderRafId) return;
+  _renderRafId = requestAnimationFrame(() => {
+    _renderRafId = 0;
+    renderAll();
+  });
+}
+
+function normalizeCatalogDoc(d) {
+  const raw = d.data() || {};
+  const rawType = String(raw.type || "MOVIE").trim().toUpperCase();
+  const safeType = rawType === "SHORT_DRAMA" ? "SHORT_DRAMA" : "MOVIE";
+  const safeRating = Number(raw.rating);
+  return {
+    id: d.id,
+    ...raw,
+    title: String(raw.title || raw.name || "Untitled").trim(),
+    type: safeType,
+    rating: Number.isFinite(safeRating) ? safeRating : 0,
+    genres: Array.isArray(raw.genres) ? raw.genres.filter(Boolean).slice(0, 15) : [],
+    categories: Array.isArray(raw.categories) ? raw.categories.filter(Boolean).slice(0, 15) : [],
+    cast: Array.isArray(raw.cast) ? raw.cast.filter(Boolean) : [],
+    castMembers: Array.isArray(raw.castMembers) ? raw.castMembers : [],
+    episodes: Array.isArray(raw.episodes) ? raw.episodes.slice(0, 100) : [],
+    isLive: false
+  };
+}
+
 function startPublicListeners() {
   stopListeners();
   clearCloudError();
@@ -815,10 +844,10 @@ function startPublicListeners() {
       (snap) => {
         clearCloudError();
         state.catalog = snap.docs
-          .map((d) => ({ id: d.id, ...d.data(), isLive: false }))
+          .map(normalizeCatalogDoc)
           .filter((item) => !item.isDeleted)
           .sort((a, b) => (b.updatedAtMs || b.createdAtMs || 0) - (a.updatedAtMs || a.createdAtMs || 0));
-        renderAll();
+        scheduleRenderAll();
       },
       (err) => showCloudError(err)
     )
@@ -830,22 +859,25 @@ function startPublicListeners() {
       (snap) => {
         clearCloudError();
         state.channels = snap.docs
-          .map((d) => ({
-            id: d.id,
-            ...d.data(),
-            title: d.data().name || d.id,
-            posterUrl: d.data().logo || "",
-            videoUrl: d.data().streamUrl || "",
-            type: "LIVE_TV",
-            isLive: true
-          }))
+          .map((d) => {
+            const raw = d.data() || {};
+            return {
+              id: d.id,
+              ...raw,
+              title: String(raw.name || d.id),
+              posterUrl: raw.logo || "",
+              videoUrl: raw.streamUrl || "",
+              type: "LIVE_TV",
+              isLive: true
+            };
+          })
           .filter((ch) => !ch.isDeleted)
           .sort((a, b) => {
             const pinDiff = (b.showFirstOnHome ? 1 : 0) - (a.showFirstOnHome ? 1 : 0);
             if (pinDiff !== 0) return pinDiff;
             return (b.updatedAtMs || b.createdAtMs || 0) - (a.updatedAtMs || a.createdAtMs || 0);
           });
-        renderAll();
+        scheduleRenderAll();
       },
       (err) => showCloudError(err)
     )
@@ -861,7 +893,7 @@ function startPublicListeners() {
           .filter((c) => !c.isDeleted)
           .sort((a, b) => (a.order || 0) - (b.order || 0));
         renderCategoryFilters();
-        renderAll();
+        scheduleRenderAll();
       },
       (err) => showCloudError(err)
     )
@@ -1030,18 +1062,20 @@ function renderBanner() {
   renderNotificationsPopover();
 }
 
-const LIVE_PILLS = ["All", "India", "Nepal", "Sports", "News", "Entertainment", "Movies", "Music", "Kids"];
+const LIVE_PILLS = [];
 
 function renderLiveFilterPills() {
   if (!els.liveFilterRow) return;
   clearChildren(els.liveFilterRow);
+  state.livePillFilter = "All";
+  if (!LIVE_PILLS.length) return;
   LIVE_PILLS.forEach((pill) => {
     const btn = createEl("button", `live-pill ${state.livePillFilter === pill ? "active" : ""}`, pill);
     btn.type = "button";
     btn.onclick = () => {
       state.livePillFilter = pill;
       renderLiveFilterPills();
-      renderAll();
+      scheduleRenderAll();
     };
     els.liveFilterRow.appendChild(btn);
   });
@@ -1050,13 +1084,7 @@ function renderLiveFilterPills() {
 function matchesLiveFilter(ch) {
   const q = (state.liveSearch || "").trim().toLowerCase();
   if (q && !(ch.title || ch.name || "").toLowerCase().includes(q)) return false;
-  const pill = state.livePillFilter;
-  if (pill === "All") return true;
-  const country = String(ch.country || ch.countryCode || "").toLowerCase();
-  const cat = String(ch.category || ch.currentShow || "").toLowerCase();
-  if (pill === "India") return country === "in" || country.includes("india");
-  if (pill === "Nepal") return country === "np" || country.includes("nepal");
-  return cat.includes(pill.toLowerCase());
+  return true;
 }
 
 function renderCategoryFilters() {
@@ -1201,9 +1229,11 @@ function renderHeroCarousel() {
   const typeLabel = current.isLive ? "LIVE TV" : current.type === "SHORT_DRAMA" ? "SHORT DRAMA" : current.type === "ANIME" ? "ANIME" : "FEATURED";
   const heroGenre = (current.genres || [])[0];
   badges.appendChild(createEl("span", "chip chip-red", current.badge || `XTREAMGO ORIGINAL • ${heroGenre ? heroGenre.toUpperCase() : typeLabel}`));
-  if (current.rating) badges.appendChild(createEl("span", "chip chip-gold", `★ ${Number(current.rating).toFixed(1)}`));
+  if (Number.isFinite(Number(current.rating)) && Number(current.rating) > 0) {
+    badges.appendChild(createEl("span", "chip chip-gold", `★ ${Number(current.rating).toFixed(1)}`));
+  }
 
-  const title = createEl("h1", "hero-title", current.title || current.name);
+  const title = createEl("h1", "hero-title", current.title || current.name || "Featured");
   const metaParts = [current.year, current.duration || (current.episodes?.length ? `${current.episodes.length} Episodes` : ""), "Ultra HD", current.ageRating || "13+"].filter(Boolean);
   const meta = createEl("p", "hero-meta", metaParts.join("  •  "));
   const synopsis = createEl("p", "hero-synopsis", current.synopsis || "Stream directly on XtreamGO across Mobile, Tablet, MacBook, Linux & PC.");
@@ -1307,7 +1337,7 @@ function buildMediaCard(item, progressPct = 0) {
     const total = getSortedEpisodes(item).length;
     frame.appendChild(createEl("span", "card-badge", total ? `${total} Parts` : "Shorts"));
   }
-  if (item.rating) {
+  if (Number.isFinite(Number(item.rating)) && Number(item.rating) > 0) {
     frame.appendChild(createEl("span", "card-rating", Number(item.rating).toFixed(1)));
   }
   if (progressPct > 0) {
@@ -1918,6 +1948,31 @@ function renderAll() {
   const useHomeCarousels = state.tab === "ALL" && !String(state.search || "").trim() && state.categoryFilter === "ALL";
 
   if (state.tab === "ALL") {
+    const pinned = filteredVod
+      .filter((i) => i.showFirstOnHome)
+      .sort((a, b) => (a.pinOrder || a.homePriority || 99) - (b.pinOrder || b.homePriority || 99));
+    appendSection("Pinned / Featured", `${pinned.length} Picks`, pinned, false, useHomeCarousels);
+
+    // Latest Added guarantees every admin/TMDB-saved movie appears immediately at the top
+    const latestAdded = [...filteredVod]
+      .sort((a, b) => Math.max(b.updatedAtMs || 0, b.createdAtMs || 0) - Math.max(a.updatedAtMs || 0, a.createdAtMs || 0));
+    appendSection("Latest Added", `${latestAdded.length} Titles`, latestAdded.slice(0, 24), false, useHomeCarousels);
+
+    const movies = filteredVod.filter((i) => String(i.type || "MOVIE").toUpperCase() !== "SHORT_DRAMA");
+    const dramas = filteredVod.filter((i) => String(i.type || "").toUpperCase() === "SHORT_DRAMA");
+    appendSection("Movies", `${movies.length} Titles`, movies, false, useHomeCarousels);
+    appendSection("Short Dramas", `${dramas.length} Series`, dramas, false, useHomeCarousels);
+
+    state.categories.forEach((cat) => {
+      const catName = String(cat.name || "").trim().toLowerCase();
+      if (!catName) return;
+      const catItems = filteredVod.filter((i) =>
+        [...(Array.isArray(i.categories) ? i.categories : []), ...(Array.isArray(i.genres) ? i.genres : [])]
+          .some((c) => String(c).trim().toLowerCase() === catName)
+      );
+      if (catItems.length) appendSection(cat.name, `${catItems.length} Titles`, catItems, false, useHomeCarousels);
+    });
+
     if (useHomeCarousels) {
       const trendingPool = [...filteredVod].sort((a, b) => {
         const pinDiff = (b.showFirstOnHome ? 1 : 0) - (a.showFirstOnHome ? 1 : 0);
@@ -1928,26 +1983,9 @@ function renderAll() {
       appendGenreHubSection();
     }
 
-    const pinned = filteredVod
-      .filter((i) => i.showFirstOnHome)
-      .sort((a, b) => (a.pinOrder || a.homePriority || 99) - (b.pinOrder || b.homePriority || 99));
-    appendSection("Featured Picks", `${pinned.length} Picks`, pinned, false, useHomeCarousels);
-
-    const movies = filteredVod.filter((i) => i.type === "MOVIE");
-    const dramas = filteredVod.filter((i) => i.type === "SHORT_DRAMA");
-    appendSection("Short Dramas", `${dramas.length} Series`, dramas, false, useHomeCarousels);
-    appendSection("Movies", `${movies.length} Titles`, movies, false, useHomeCarousels);
-
-    state.categories.forEach((cat) => {
-      const catItems = filteredVod.filter((i) =>
-        [...(i.categories || []), ...(i.genres || [])].some((c) => String(c).toLowerCase() === String(cat.name).toLowerCase())
-      );
-      if (catItems.length) appendSection(cat.name, `${catItems.length} Titles`, catItems, false, useHomeCarousels);
-    });
-
     appendSection("Live TV Channels", `${filteredLive.length} Live`, filteredLive, true, useHomeCarousels);
   } else if (state.tab === "MOVIE") {
-    const movies = filteredVod.filter((i) => i.type === "MOVIE");
+    const movies = filteredVod.filter((i) => String(i.type || "MOVIE").toUpperCase() !== "SHORT_DRAMA");
     appendSection("Movies", `${movies.length} Titles`, movies);
   } else if (state.tab === "SERIES") {
     const seriesItems = filteredVod.filter((i) => {
@@ -2191,8 +2229,10 @@ function openDetail(item) {
   els.detailPoster.src = safeMediaUrl(item.posterUrl || item.backdropUrl) || "";
   clearChildren(els.detailBadges);
   els.detailBadges.appendChild(createEl("span", "chip chip-red", item.isLive ? "LIVE" : item.type === "ANIME" ? "ANIME" : item.type === "SHORT_DRAMA" ? "SHORT DRAMA" : "MOVIE"));
-  (item.genres || []).slice(0, 4).forEach((g) => els.detailBadges.appendChild(createEl("span", "chip", g)));
-  els.detailMeta.textContent = [item.year, item.duration, item.rating ? `★ ${Number(item.rating).toFixed(1)}` : "", item.language].filter(Boolean).join(" • ");
+  const safeGenres = Array.isArray(item.genres) ? item.genres : [];
+  safeGenres.slice(0, 4).forEach((g) => els.detailBadges.appendChild(createEl("span", "chip", g)));
+  const ratingText = Number.isFinite(Number(item.rating)) && Number(item.rating) > 0 ? `★ ${Number(item.rating).toFixed(1)}` : "";
+  els.detailMeta.textContent = [item.year, item.duration, ratingText, item.language].filter(Boolean).join(" • ");
   els.detailSynopsis.textContent = item.synopsis || "No description provided.";
   const credits = [];
   if (item.director) credits.push(`Director: ${item.director}`);

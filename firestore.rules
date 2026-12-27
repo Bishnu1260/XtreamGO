@@ -149,8 +149,8 @@ service cloud.firestore {
              (!('genres' in data) || (data.genres is list && data.genres.size() <= 15 && (data.genres.size() == 0 || data.genres[0] is string))) &&
              (!('categories' in data) || (data.categories is list && data.categories.size() <= 15 && (data.categories.size() == 0 || data.categories[0] is string))) &&
              (!('producers' in data) || (data.producers is list && data.producers.size() <= 15 && (data.producers.size() == 0 || data.producers[0] is string))) &&
-             (!('cast' in data) || (data.cast is list && data.cast.size() <= 30 && (data.cast.size() == 0 || data.cast[0] is string))) &&
-             (!('castMembers' in data) || (data.castMembers is list && data.castMembers.size() <= 30)) &&
+             (!('cast' in data) || (data.cast is list && (data.cast.size() == 0 || data.cast[0] is string))) &&
+             (!('castMembers' in data) || data.castMembers is list) &&
              (!('episodes' in data) || (data.episodes is list && data.episodes.size() <= 100)) &&
              (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
     }

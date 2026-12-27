@@ -177,6 +177,17 @@ fun HomeScreen(
             .filter { !it.isLive && it.type != MediaType.LIVE_TV && !TmdbCastRepository.isAnimeItem(it) }
             .distinctBy { it.id }
     }
+    val latestAdminReleases = remember(nonAnimeMovies, nonAnimeShortDramas, nonAnimeTrending, adminAddedIds) {
+        (nonAnimeMovies + nonAnimeShortDramas + nonAnimeTrending)
+            .filter {
+                !it.isLive &&
+                    it.type != MediaType.LIVE_TV &&
+                    !TmdbCastRepository.isAnimeItem(it) &&
+                    (adminAddedIds.contains(it.id) || it.id.startsWith("admin_"))
+            }
+            .distinctBy { it.id }
+            .sortedByDescending { maxOf(it.updatedAtMs, it.createdAtMs) }
+    }
 
     LaunchedEffect(isOnline) {
         if (isOnline) {
@@ -262,10 +273,19 @@ fun HomeScreen(
         }
     }
 
-    // 2. Trending Movies (built-in non-admin fallback + online TMDb; Admin content goes ONLY into selected categories)
+    // 2. Trending Movies (prioritize untagged admin movies so newly added titles are always visible)
     val trendingMoviesList = remember(adminAddedIds, trendingTmdbMovies, trendingTodayTmdb, nonAnimeTrending, nonAnimeMovies, isOnline) {
         val tmdbPart = if (isOnline) trendingTmdbMovies + trendingTodayTmdb.filter { it.type == MediaType.MOVIE } else emptyList()
-        (tmdbPart + nonAnimeTrending.filter { it.type == MediaType.MOVIE } + nonAnimeMovies)
+        val untaggedAdminMovies = (nonAnimeTrending + nonAnimeMovies)
+            .filter {
+                !it.isLive &&
+                    it.type == MediaType.MOVIE &&
+                    !TmdbCastRepository.isAnimeItem(it) &&
+                    (adminAddedIds.contains(it.id) || it.id.startsWith("admin_")) &&
+                    it.categories.isEmpty()
+            }
+            .sortedByDescending { maxOf(it.updatedAtMs, it.createdAtMs) }
+        val baseMovies = (tmdbPart + nonAnimeTrending.filter { it.type == MediaType.MOVIE } + nonAnimeMovies)
             .filter {
                 !it.isLive &&
                     it.type != MediaType.LIVE_TV &&
@@ -273,10 +293,11 @@ fun HomeScreen(
                     !adminAddedIds.contains(it.id) &&
                     !it.id.startsWith("admin_")
             }
+        (untaggedAdminMovies + baseMovies)
             .distinctBy { "${it.mediaKind}_${it.tmdbId ?: it.id.hashCode()}" }
     }
 
-    // 3. Top Rated Content (Admin content appears ONLY in selected categories)
+    // 3. Top Rated Content (include untagged admin items so saved titles are never hidden)
     val topRatedContentList = remember(
         adminAddedIds,
         topRatedTmdbMovies,
@@ -287,19 +308,19 @@ fun HomeScreen(
         isOnline
     ) {
         val tmdbPart = if (isOnline) topRatedTmdbMovies + topRatedSeriesTmdb + topRatedShortDramasTmdb else emptyList()
-        (tmdbPart + nonAnimeMovies + nonAnimeShortDramas)
+        (nonAnimeMovies + nonAnimeShortDramas + tmdbPart)
             .filter {
+                val isAdminItem = adminAddedIds.contains(it.id) || it.id.startsWith("admin_")
                 !it.isLive &&
                     it.type != MediaType.LIVE_TV &&
                     !TmdbCastRepository.isAnimeItem(it) &&
-                    !adminAddedIds.contains(it.id) &&
-                    !it.id.startsWith("admin_")
+                    (!isAdminItem || it.categories.isEmpty())
             }
             .distinctBy { "${it.mediaKind}_${it.tmdbId ?: it.id.hashCode()}" }
             .sortedByDescending { it.rating }
     }
 
-    // 4. Bollywood (Admin content appears ONLY in selected categories)
+    // 4. Bollywood (include untagged Hindi/IN admin movies)
     val bollywoodList = remember(adminAddedIds, bollywoodMoviesTmdb, hindiPicksTmdb, nonAnimeMovies, isOnline) {
         val tmdbPart = if (isOnline) bollywoodMoviesTmdb + hindiPicksTmdb.filter { it.type == MediaType.MOVIE } else emptyList()
         (nonAnimeMovies.filter {
@@ -307,22 +328,30 @@ fun HomeScreen(
                 it.country.equals("IN", ignoreCase = true)
         } + tmdbPart)
             .filter {
+                val isAdminItem = adminAddedIds.contains(it.id) || it.id.startsWith("admin_")
                 !it.isLive &&
                     it.type != MediaType.LIVE_TV &&
                     !TmdbCastRepository.isAnimeItem(it) &&
-                    !adminAddedIds.contains(it.id) &&
-                    !it.id.startsWith("admin_")
+                    (!isAdminItem || it.categories.isEmpty())
             }
             .distinctBy { "${it.mediaKind}_${it.tmdbId ?: it.id.hashCode()}" }
     }
 
     // 5. Hindi Dubbed Movie (Strictly Admin-added content only)
 
-    // 6. Short Dramas (Admin content appears ONLY in selected categories)
+    // 6. Short Dramas (prioritize untagged admin short dramas)
     val shortDramasList = remember(adminAddedIds, topRatedShortDramasTmdb, nonAnimeTrending, nonAnimeShortDramas, isOnline) {
         val trendingDramas = nonAnimeTrending.filter { it.type == MediaType.SHORT_DRAMA }
         val tmdbPart = if (isOnline) topRatedShortDramasTmdb else emptyList()
-        (trendingDramas + nonAnimeShortDramas + tmdbPart)
+        val untaggedAdminDramas = (trendingDramas + nonAnimeShortDramas)
+            .filter {
+                !it.isLive &&
+                    !TmdbCastRepository.isAnimeItem(it) &&
+                    (adminAddedIds.contains(it.id) || it.id.startsWith("admin_")) &&
+                    it.categories.isEmpty()
+            }
+            .sortedByDescending { maxOf(it.updatedAtMs, it.createdAtMs) }
+        val baseDramas = (trendingDramas + nonAnimeShortDramas + tmdbPart)
             .filter {
                 !it.isLive &&
                     it.type != MediaType.LIVE_TV &&
@@ -330,19 +359,20 @@ fun HomeScreen(
                     !adminAddedIds.contains(it.id) &&
                     !it.id.startsWith("admin_")
             }
+        (untaggedAdminDramas + baseDramas)
             .distinctBy { "${it.mediaKind}_${it.tmdbId ?: it.id.hashCode()}" }
     }
 
-    // 7. Upcoming Movies (Admin content appears ONLY in selected categories)
+    // 7. Upcoming Movies (include untagged admin movies with year >= 2026)
     val upcomingMoviesList = remember(adminAddedIds, upcomingTmdbMovies, nonAnimeMovies, isOnline) {
         val tmdbPart = if (isOnline) upcomingTmdbMovies else emptyList()
-        (tmdbPart + nonAnimeMovies.filter { (it.year.toIntOrNull() ?: 0) >= 2026 })
+        (nonAnimeMovies.filter { (it.year.toIntOrNull() ?: 0) >= 2026 } + tmdbPart)
             .filter {
+                val isAdminItem = adminAddedIds.contains(it.id) || it.id.startsWith("admin_")
                 !it.isLive &&
                     it.type != MediaType.LIVE_TV &&
                     !TmdbCastRepository.isAnimeItem(it) &&
-                    !adminAddedIds.contains(it.id) &&
-                    !it.id.startsWith("admin_")
+                    (!isAdminItem || it.categories.isEmpty())
             }
             .distinctBy { "${it.mediaKind}_${it.tmdbId ?: it.id.hashCode()}" }
     }
@@ -366,7 +396,8 @@ fun HomeScreen(
                     if (!scopeMatches) return@filter false
                     val isAdminManaged = adminAddedIds.contains(item.id) || item.id.startsWith("admin_")
                     if (isAdminManaged) {
-                        item.categories.any { it.equals(category.name, ignoreCase = true) }
+                        item.categories.any { it.equals(category.name, ignoreCase = true) } ||
+                            (item.categories.isEmpty() && category.id != "builtin_hindi_dubbed" && item.genres.any { it.equals(category.name, ignoreCase = true) })
                     } else {
                         item.categories.any { it.equals(category.name, ignoreCase = true) } ||
                             item.genres.any { it.equals(category.name, ignoreCase = true) }
@@ -488,6 +519,28 @@ fun HomeScreen(
                                 cardWidth = posterCardWidth,
                                 downloadsByMediaId = downloadsByMediaId,
                                 modifier = Modifier.testTag("home_pinned_featured_section")
+                            )
+                        }
+                    }
+
+                    // Latest Added row ensures every admin/TMDB-saved title appears immediately on Home
+                    if (latestAdminReleases.isNotEmpty()) {
+                        item(key = "home_latest_added_row") {
+                            HomePosterCarouselSection(
+                                title = "Latest Added",
+                                sectionKey = "latest_added",
+                                items = latestAdminReleases.take(18),
+                                onItemClick = { viewModel.openDetail(it) },
+                                onViewAllClick = {
+                                    viewAllPayload = HomeViewAllPayload(
+                                        title = "Latest Added",
+                                        items = latestAdminReleases
+                                    )
+                                },
+                                viewAllTag = "view_all_latest_added",
+                                cardWidth = posterCardWidth,
+                                downloadsByMediaId = downloadsByMediaId,
+                                modifier = Modifier.testTag("home_latest_added_section")
                             )
                         }
                     }

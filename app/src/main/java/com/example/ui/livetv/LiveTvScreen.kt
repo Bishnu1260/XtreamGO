@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -491,10 +491,10 @@ fun LiveTvScreen(
                     }
 
                     else -> {
-                        items(
+                        itemsIndexed(
                             items = uniqueChannels,
-                            key = { channel -> "livetv_${channel.id}" }
-                        ) { channel ->
+                            key = { idx, channel -> "livetv_${channel.id}_$idx" }
+                        ) { _, channel ->
                             LiveChannelSquareTile(
                                 channel = channel,
                                 onWatchClick = { viewModel.openPlayer(channel) },
